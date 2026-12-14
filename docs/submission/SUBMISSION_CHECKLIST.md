@@ -1,0 +1,58 @@
+# Submission Checklist — COD Rulebook 1.0
+
+## Before you upload (all done in-repo unless marked Manual)
+
+- [x] Slug `cod-rulebook` free (re-checked 2026-12-14; re-check once more on upload day — slugs go fast).
+- [x] `readme.txt`: Contributors filled (Q2), ≤5 tags, ≤150-char short description, FAQ incl. Smart COD migration, 4 screenshots, changelog.
+- [x] `bash scripts/check-readme.sh` green (Stable tag == plugin version).
+- [x] `bash scripts/sweep.sh` green (I7/I8/I9).
+- [x] `npm run plugin-check` green — 0 errors, 0 warnings, Plugin Repo category.
+- [x] `bash scripts/build-zip.sh` green — zip under 10MB with complete file list incl. `blocks/build/`.
+- [x] `bash scripts/fresh-install-check.sh` green — clean-site activate + engine + HTTP smoke, no fatals.
+- [ ] Manual: paste `readme.txt` into the [readme validator](https://wordpress.org/plugins/developers/readme-validator/) — must pass.
+- [ ] Manual: eyeball `assets-src/` banner, icon, and 4 screenshots at full size.
+
+## Account (Manual)
+
+- WordPress.org account with **2FA enabled** (required for plugin committers).
+- Username recorded in `readme.txt` Contributors: `________________`.
+- SVN access uses the same account; the first commit needs the approval email's repo URL.
+
+## Upload (Manual, with your credentials)
+
+1. Upload `cod-rulebook-1.0.0.zip` at https://wordpress.org/plugins/developers/add/ .
+2. Confirm the confirmation email arrives; note the review-queue position.
+3. Reviewer replies: answer within **7 days** (replies go to the account email).
+4. After approval, check out the SVN repo and commit (see below).
+
+## SVN first commit + assets (after approval)
+
+```sh
+svn checkout https://plugins.svn.wordpress.org/cod-rulebook wpsvn
+cd wpsvn
+# trunk/ gets the ZIP CONTENTS (not the zip, not the repo):
+unzip -o ~/repos/learn/cod-rulebook/cod-rulebook-1.0.0.zip -d trunk/
+# assets/ gets the listing visuals, renamed to directory names:
+cp ~/repos/learn/cod-rulebook/assets-src/banner-1544x500.png assets/banner-1544x500.png
+cp ~/repos/learn/cod-rulebook/assets-src/icon-256x256.png assets/icon-256x256.png
+cp ~/repos/learn/cod-rulebook/assets-src/screenshot-1.png assets/screenshot-1.png
+cp ~/repos/learn/cod-rulebook/assets-src/screenshot-2.png assets/screenshot-2.png
+cp ~/repos/learn/cod-rulebook/assets-src/screenshot-3.png assets/screenshot-3.png
+cp ~/repos/learn/cod-rulebook/assets-src/screenshot-4.png assets/screenshot-4.png
+svn add trunk assets --force
+svn commit -m "1.0.0: COD fee, hide-rules, Smart COD import"
+```
+
+## Tag / release flow (1.0.1+)
+
+```sh
+cd wpsvn
+svn update
+svn copy trunk tags/1.0.1
+# Bump Stable tag in trunk/readme.txt AND tags/1.0.1/readme.txt,
+# bump Version in both plugin headers, keep them equal, then:
+svn commit -m "Tag 1.0.1"
+```
+
+Wait ~15 minutes for the directory + language packs to refresh, then verify
+the listing page, the download, and one clean install.
