@@ -48,6 +48,7 @@ function codrb_default_snapshot() {
 		'roles'               => array(),
 		'order_count'         => 0,
 		'guest_order_count'   => 0,
+		'history_unknown'     => false,
 		'email'               => '',
 		'cod_chosen'          => false,
 		'is_order_pay'        => false,

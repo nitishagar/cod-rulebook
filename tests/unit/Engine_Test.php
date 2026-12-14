@@ -485,6 +485,13 @@ final class Codrb_Engine_Test extends TestCase {
 		);
 	}
 
+	public function test_unknown_history_matches_no_customer_rule() {
+		$unknown = $this->snapshot( array( 'history_unknown' => true, 'order_count' => 0 ) );
+		$this->assertFalse( codrb_rule_matches( array( 'type' => 'customer_type', 'kind' => 'first_order' ), $unknown ) );
+		$this->assertFalse( codrb_rule_matches( array( 'type' => 'customer_type', 'kind' => 'returning' ), $unknown ) );
+		$this->assertTrue( codrb_rule_matches( array( 'type' => 'customer_type', 'kind' => 'guest' ), $unknown ) );
+	}
+
 	public function test_virtual_scope() {
 		$mixed   = $this->snapshot( array( 'lines' => array( array( 'virtual' => true ), array( 'virtual' => false ) ) ) );
 		$digital = $this->snapshot( array( 'lines' => array( array( 'downloadable' => true ) ) ) );

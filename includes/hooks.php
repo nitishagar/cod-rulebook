@@ -1,0 +1,377 @@
+<?php
+/**
+ * Hook glue — thin Woo entry points around the pure engine.
+ *
+ * Fee on `woocommerce_cart_calculate_fees`, hiding on
+ * `woocommerce_available_payment_gateways`, both through the shared
+ * `codrb_can_evaluate()` guard. Snapshots are built from the cart on
+ * cart/checkout surfaces and from the order on order-pay.
+ *
+ * Fee-exclusion of the four pre-fee getters re-confirmed against Woo trunk:
+ * `WC_Cart_Totals::calculate()` pushes contents/shipping totals + taxes
+ * before the fee hook fires (`class-wc-cart-totals.php`, fee hook via
+ * `WC_Cart::calculate_fees()` → `woocommerce_cart_calculate_fees`);
+ * `get_total()` is stale inside the hook and is never used here.
+ *
+ * @package Cod_Rulebook
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Shared entry guard: true when evaluation is safe and meaningful.
+ *
+ * Inert without Woo, in admin-save contexts (so manual-order screens keep
+ * COD selectable), and when neither a cart+session nor an order-pay order
+ * is available.
+ *
+ * @return bool
+ */
+function codrb_can_evaluate() {
+	if ( ! function_exists( 'WC' ) || ! WC() ) {
+		return false;
+	}
+	if ( function_exists( 'is_admin' ) && is_admin() && ! defined( 'DOING_AJAX' ) ) {
+		return false;
+	}
+	if ( codrb_is_order_pay() ) {
+		return null !== codrb_pay_order();
+	}
+	$wc = WC();
+	return isset( $wc->cart, $wc->session ) && is_object( $wc->cart ) && is_object( $wc->session );
+}
+
+/**
+ * Whether the current page is pay-for-order.
+ *
+ * @return bool
+ */
+function codrb_is_order_pay() {
+	return function_exists( 'is_checkout_pay_page' ) && is_checkout_pay_page();
+}
+
+/**
+ * The order being paid on an order-pay page, or null.
+ *
+ * @return object|null Order object or null.
+ */
+function codrb_pay_order() {
+	$order_id = function_exists( 'get_query_var' ) ? absint( get_query_var( 'order-pay' ) ) : 0;
+	if ( $order_id <= 0 || ! function_exists( 'wc_get_order' ) ) {
+		return null;
+	}
+	$order = wc_get_order( $order_id );
+	return $order ? $order : null;
+}
+
+/**
+ * Fee callback for `woocommerce_cart_calculate_fees`.
+ *
+ * Inert on order-pay (I3: pay pages add zero fee lines). Otherwise adds one
+ * fee line exactly when COD is chosen and no hide rule matches (I1).
+ *
+ * @param object $cart WC_Cart.
+ */
+function codrb_apply_fee( $cart ) {
+	if ( codrb_is_order_pay() ) {
+		return;
+	}
+	if ( ! codrb_can_evaluate() ) {
+		return;
+	}
+	$chosen = WC()->session->get( 'chosen_payment_method' );
+	if ( 'cod' !== $chosen ) {
+		return;
+	}
+	$settings               = codrb_get_settings();
+	$snapshot               = codrb_snapshot_from_cart( $cart );
+	$snapshot['cod_chosen'] = true;
+	$result                 = codrb_evaluate( $snapshot, $settings );
+	if ( $result['hide'] || null === $result['fee'] ) {
+		return;
+	}
+	$cart->add_fee(
+		$result['fee']['label'],
+		$result['fee']['amount'],
+		$result['fee']['taxable'],
+		$result['fee']['tax_class']
+	);
+}
+
+/**
+ * Gateway filter for `woocommerce_available_payment_gateways`.
+ *
+ * Removes only `cod` when a hide rule matches (I2). Runs on cart, checkout,
+ * and order-pay (order snapshot branch).
+ *
+ * @param mixed $gateways Available gateways.
+ * @return mixed
+ */
+function codrb_filter_gateways( $gateways ) {
+	if ( ! is_array( $gateways ) || ! isset( $gateways['cod'] ) ) {
+		return $gateways;
+	}
+	if ( ! codrb_can_evaluate() ) {
+		return $gateways;
+	}
+	if ( codrb_is_order_pay() ) {
+		$order = codrb_pay_order();
+		if ( null === $order ) {
+			return $gateways;
+		}
+		$snapshot = codrb_snapshot_from_order( $order, (string) codrb_get_settings()['codrb_fee_label'] );
+	} else {
+		$snapshot = codrb_snapshot_from_cart( WC()->cart );
+	}
+	$result = codrb_evaluate( $snapshot, codrb_get_settings() );
+	if ( $result['hide'] ) {
+		unset( $gateways['cod'] );
+	}
+	return $gateways;
+}
+
+/**
+ * Build a snapshot from the cart.
+ *
+ * @param object $cart WC_Cart.
+ * @return array
+ */
+function codrb_snapshot_from_cart( $cart ) {
+	$snapshot                      = codrb_default_snapshot();
+	$snapshot['prefee_total']      = codrb_prefee_total(
+		$cart->get_cart_contents_total(),
+		$cart->get_shipping_total(),
+		$cart->get_cart_contents_tax(),
+		$cart->get_shipping_tax()
+	);
+	$snapshot['currency_decimals'] = function_exists( 'wc_get_price_decimals' ) ? wc_get_price_decimals() : 2;
+	$snapshot['lines']             = codrb_cart_lines( $cart );
+
+	$chosen_methods = WC()->session->get( 'chosen_shipping_methods' );
+	if ( is_array( $chosen_methods ) ) {
+		$snapshot['shipping_method_ids'] = array_values( $chosen_methods );
+	}
+	$snapshot['shipping_zone_id'] = codrb_cart_zone_id( $cart );
+
+	$customer = WC()->customer;
+	if ( is_object( $customer ) ) {
+		$snapshot['postcode'] = $customer->get_shipping_postcode() ? $customer->get_shipping_postcode() : $customer->get_billing_postcode();
+		$snapshot['country']  = $customer->get_shipping_country() ? $customer->get_shipping_country() : $customer->get_billing_country();
+		$snapshot['state']    = $customer->get_shipping_state() ? $customer->get_shipping_state() : $customer->get_billing_state();
+		$snapshot['city']     = $customer->get_shipping_city() ? $customer->get_shipping_city() : $customer->get_billing_city();
+		$snapshot['email']    = $customer->get_billing_email() ? $customer->get_billing_email() : '';
+	}
+
+	$snapshot['is_logged_in'] = function_exists( 'is_user_logged_in' ) && is_user_logged_in();
+	if ( $snapshot['is_logged_in'] ) {
+		$user_id           = function_exists( 'get_current_user_id' ) ? get_current_user_id() : 0;
+		$user              = function_exists( 'wp_get_current_user' ) ? wp_get_current_user() : null;
+		$snapshot['roles'] = ( is_object( $user ) && isset( $user->roles ) && is_array( $user->roles ) ) ? $user->roles : array();
+		$history           = codrb_registered_history( $user_id );
+	} else {
+		$history = codrb_guest_history( $snapshot['email'] );
+	}
+	$snapshot['order_count']       = $history['count'];
+	$snapshot['guest_order_count'] = $history['count'];
+	$snapshot['history_unknown']   = $history['unknown'];
+	return $snapshot;
+}
+
+/**
+ * Cart lines in snapshot shape.
+ *
+ * @param object $cart WC_Cart.
+ * @return array
+ */
+function codrb_cart_lines( $cart ) {
+	$lines = array();
+	$items = $cart->get_cart();
+	if ( ! is_array( $items ) ) {
+		return $lines;
+	}
+	foreach ( $items as $item ) {
+		if ( ! is_array( $item ) ) {
+			continue;
+		}
+		$product = isset( $item['data'] ) ? $item['data'] : null;
+		$lines[] = array(
+			'product_id'   => isset( $item['product_id'] ) ? (int) $item['product_id'] : 0,
+			'variation_id' => isset( $item['variation_id'] ) ? (int) $item['variation_id'] : 0,
+			'category_ids' => is_object( $product ) && method_exists( $product, 'get_category_ids' ) ? array_map( 'intval', (array) $product->get_category_ids() ) : array(),
+			'qty'          => isset( $item['quantity'] ) ? (int) $item['quantity'] : 1,
+			'virtual'      => is_object( $product ) && method_exists( $product, 'is_virtual' ) && $product->is_virtual(),
+			'downloadable' => is_object( $product ) && method_exists( $product, 'is_downloadable' ) && $product->is_downloadable(),
+		);
+	}
+	return $lines;
+}
+
+/**
+ * Resolve the cart's shipping zone ID, or null when unresolvable (open).
+ *
+ * @param object $cart WC_Cart.
+ * @return string|null
+ */
+function codrb_cart_zone_id( $cart ) {
+	try {
+		if ( ! method_exists( $cart, 'get_shipping_packages' ) || ! class_exists( 'WC_Shipping_Zones' ) ) {
+			return null;
+		}
+		$packages = $cart->get_shipping_packages();
+		if ( ! is_array( $packages ) || empty( $packages ) ) {
+			return null;
+		}
+		$zone = WC_Shipping_Zones::get_zone_matching_package( reset( $packages ) );
+		if ( ! is_object( $zone ) || ! method_exists( $zone, 'get_id' ) ) {
+			return null;
+		}
+		return (string) $zone->get_id();
+	} catch ( Exception $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- degrade open by design.
+		return null;
+	}
+}
+
+/**
+ * Prior-order count for a registered user. Throws degrade to unknown.
+ *
+ * @param int $user_id User ID.
+ * @return array{count: int, unknown: bool}
+ */
+function codrb_registered_history( $user_id ) {
+	try {
+		if ( $user_id <= 0 || ! function_exists( 'wc_get_customer_order_count' ) ) {
+			return array( 'count' => 0, 'unknown' => true );
+		}
+		return array( 'count' => (int) wc_get_customer_order_count( $user_id ), 'unknown' => false );
+	} catch ( Exception $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- degrade open by design.
+		return array( 'count' => 0, 'unknown' => true );
+	}
+}
+
+/**
+ * Prior-order count for a guest email. Empty email skips the query (unknown).
+ *
+ * @param string $email Guest billing email.
+ * @return array{count: int, unknown: bool}
+ */
+function codrb_guest_history( $email ) {
+	try {
+		if ( '' === trim( (string) $email ) || ! function_exists( 'wc_get_orders' ) ) {
+			return array( 'count' => 0, 'unknown' => true );
+		}
+		$query = wc_get_orders(
+			array(
+				'meta_key'   => '_billing_email',
+				'meta_value' => $email, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- single bounded lookup per evaluation.
+				'limit'      => 1,
+				'paginate'   => true,
+			)
+		);
+		$total = ( is_object( $query ) && isset( $query->total ) ) ? (int) $query->total : 0;
+		return array( 'count' => $total, 'unknown' => false );
+	} catch ( Exception $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- degrade open by design.
+		return array( 'count' => 0, 'unknown' => true );
+	}
+}
+
+/**
+ * Build a snapshot from an order (order-pay surface).
+ *
+ * The pre-fee total is the order total minus our own fee lines, so
+ * thresholds never read fee-inclusive values (I4 on the order surface).
+ *
+ * @param object $order     WC_Order.
+ * @param string $fee_label Our configured fee label.
+ * @return array
+ */
+function codrb_snapshot_from_order( $order, $fee_label ) {
+	$snapshot                 = codrb_default_snapshot();
+	$snapshot['is_order_pay'] = true;
+
+	$total = (float) $order->get_total();
+	foreach ( $order->get_fees() as $fee_item ) {
+		if ( is_object( $fee_item ) && method_exists( $fee_item, 'get_name' ) && $fee_item->get_name() === $fee_label ) {
+			$total -= (float) $fee_item->get_total();
+		}
+	}
+	$snapshot['prefee_total']      = $total;
+	$snapshot['currency_decimals'] = function_exists( 'wc_get_price_decimals' ) ? wc_get_price_decimals() : 2;
+	$snapshot['lines']             = codrb_order_lines( $order );
+
+	$method_ids  = array();
+	$instance_id = 0;
+	foreach ( $order->get_shipping_methods() as $method ) {
+		if ( ! is_object( $method ) ) {
+			continue;
+		}
+		$method_ids[] = $method->get_method_id() . ':' . $method->get_instance_id();
+		if ( 0 === $instance_id ) {
+			$instance_id = (int) $method->get_instance_id();
+		}
+	}
+	$snapshot['shipping_method_ids'] = $method_ids;
+	$snapshot['shipping_zone_id']    = codrb_order_zone_id( $instance_id );
+
+	$snapshot['postcode'] = $order->get_shipping_postcode() ? $order->get_shipping_postcode() : $order->get_billing_postcode();
+	$snapshot['country']  = $order->get_shipping_country() ? $order->get_shipping_country() : $order->get_billing_country();
+	$snapshot['state']    = $order->get_shipping_state() ? $order->get_shipping_state() : $order->get_billing_state();
+	$snapshot['city']     = $order->get_shipping_city() ? $order->get_shipping_city() : $order->get_billing_city();
+	$snapshot['email']    = $order->get_billing_email() ? $order->get_billing_email() : '';
+
+	$user_id                       = (int) $order->get_user_id();
+	$snapshot['is_logged_in']      = $user_id > 0;
+	$history                       = $user_id > 0 ? codrb_registered_history( $user_id ) : codrb_guest_history( $snapshot['email'] );
+	$snapshot['order_count']       = $history['count'];
+	$snapshot['guest_order_count'] = $history['count'];
+	$snapshot['history_unknown']   = $history['unknown'];
+	return $snapshot;
+}
+
+/**
+ * Order items in snapshot line shape.
+ *
+ * @param object $order WC_Order.
+ * @return array
+ */
+function codrb_order_lines( $order ) {
+	$lines = array();
+	foreach ( $order->get_items() as $item ) {
+		if ( ! is_object( $item ) ) {
+			continue;
+		}
+		$product = method_exists( $item, 'get_product' ) ? $item->get_product() : null;
+		$lines[] = array(
+			'product_id'   => method_exists( $item, 'get_product_id' ) ? (int) $item->get_product_id() : 0,
+			'variation_id' => method_exists( $item, 'get_variation_id' ) ? (int) $item->get_variation_id() : 0,
+			'category_ids' => is_object( $product ) && method_exists( $product, 'get_category_ids' ) ? array_map( 'intval', (array) $product->get_category_ids() ) : array(),
+			'qty'          => method_exists( $item, 'get_quantity' ) ? (int) $item->get_quantity() : 1,
+			'virtual'      => is_object( $product ) && method_exists( $product, 'is_virtual' ) && $product->is_virtual(),
+			'downloadable' => is_object( $product ) && method_exists( $product, 'is_downloadable' ) && $product->is_downloadable(),
+		);
+	}
+	return $lines;
+}
+
+/**
+ * Resolve an order's shipping zone ID from a method instance, or null.
+ *
+ * @param int $instance_id Shipping method instance ID.
+ * @return string|null
+ */
+function codrb_order_zone_id( $instance_id ) {
+	try {
+		if ( $instance_id <= 0 || ! class_exists( 'WC_Shipping_Zones' ) ) {
+			return null;
+		}
+		$zone = WC_Shipping_Zones::get_zone_by( 'instance_id', $instance_id );
+		if ( ! is_object( $zone ) || ! method_exists( $zone, 'get_id' ) ) {
+			return null;
+		}
+		return (string) $zone->get_id();
+	} catch ( Exception $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- degrade open by design.
+		return null;
+	}
+}
+
+add_action( 'woocommerce_cart_calculate_fees', 'codrb_apply_fee' );
+add_filter( 'woocommerce_available_payment_gateways', 'codrb_filter_gateways' );

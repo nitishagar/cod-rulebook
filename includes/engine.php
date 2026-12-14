@@ -387,6 +387,9 @@ function codrb_match_customer_type( $rule, $snapshot ) {
 	if ( 'guest' === $kind ) {
 		return ! $logged_in;
 	}
+	if ( ! empty( $snapshot['history_unknown'] ) ) {
+		return false;
+	}
 	$count = $logged_in ? (int) $snapshot['order_count'] : (int) $snapshot['guest_order_count'];
 	if ( 'first_order' === $kind ) {
 		return 0 === $count;
