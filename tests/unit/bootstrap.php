@@ -228,9 +228,9 @@ if ( ! function_exists( 'update_option' ) ) {
 if ( ! function_exists( 'sanitize_text_field' ) ) {
 	function sanitize_text_field( $value ) {
 		$value = (string) $value;
-		$value = strip_tags( $value );
-		$value = trim( $value );
-		return preg_replace( '/[\r\n\t ]+/', ' ', $value );
+		$value = preg_replace( '/<[^>]*>/', '', $value );
+		$value = trim( (string) $value );
+		return preg_replace( '/[\r\n\t ]+/', ' ', (string) $value );
 	}
 }
 
@@ -290,6 +290,27 @@ if ( ! class_exists( 'Codrb_Fake_Wpdb' ) ) {
 
 		public function esc_like( $text ) {
 			return addcslashes( (string) $text, '%_' );
+		}
+
+		public function prepare( $query ) {
+			$args = func_get_args();
+			array_shift( $args );
+			if ( isset( $args[0] ) && is_array( $args[0] ) ) {
+				$args = $args[0];
+			}
+			$i = 0;
+			return preg_replace_callback(
+				'/%[sd]/',
+				function () use ( &$args, &$i ) {
+					$arg = isset( $args[ $i ] ) ? $args[ $i ] : '';
+					$i++;
+					if ( is_int( $arg ) ) {
+						return (string) (int) $arg;
+					}
+					return "'" . str_replace( "'", "\\'", (string) $arg ) . "'";
+				},
+				$query
+			);
 		}
 
 		public function get_col( $query ) {

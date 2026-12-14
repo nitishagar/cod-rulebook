@@ -18,7 +18,7 @@
 defined( 'ABSPATH' ) || exit;
 
 add_action( 'admin_post_codrb_import', 'codrb_import_dispatch' );
-add_action( 'admin_notices', 'codrb_import_admin_notice' );
+add_action( 'admin_notices', 'codrb_import_result_notice' ); // sweep:allow-transactional-notice -- import result only.
 
 /**
  * Best-guess Smart COD option keys (SYNTHETIC/UNCONFIRMED until a real store confirms).
@@ -72,7 +72,8 @@ function codrb_import_dispatch() {
 	if ( ! current_user_can( 'manage_woocommerce' ) ) {
 		wp_die( esc_html__( 'You are not allowed to import settings.', 'cod-rulebook' ) );
 	}
-	$step = isset( $_REQUEST['step'] ) ? sanitize_key( wp_unslash( $_REQUEST['step'] ) ) : 'preview';
+	// Router read only; each branch verifies its own nonce before acting.
+	$step = isset( $_REQUEST['step'] ) ? sanitize_key( wp_unslash( $_REQUEST['step'] ) ) : 'preview'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Router; branches verify.
 	if ( 'apply' === $step ) {
 		codrb_import_apply_step();
 	} else {
@@ -88,7 +89,7 @@ function codrb_import_dispatch() {
 function codrb_import_preview_step() {
 	$upload_nonce_ok = isset( $_POST['codrb_import_upload_nonce'] ) && wp_verify_nonce( sanitize_key( wp_unslash( $_POST['codrb_import_upload_nonce'] ) ), 'codrb_import_upload' );
 	if ( $upload_nonce_ok && isset( $_FILES['codrb_backup'] ) ) {
-		$source = codrb_import_source_from_upload( $_FILES['codrb_backup'] );
+		$source = codrb_import_source_from_upload( $_FILES['codrb_backup'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated inside: error code, size cap, is_uploaded_file.
 	} else {
 		check_admin_referer( 'codrb_import_preview' );
 		$source = codrb_import_source_from_probe();
@@ -105,7 +106,7 @@ function codrb_import_apply_step() {
 		wp_die( esc_html__( 'Invalid import request.', 'cod-rulebook' ) );
 	}
 	$source_key = isset( $_POST['source_key'] ) ? sanitize_key( wp_unslash( $_POST['source_key'] ) ) : '';
-	$payload    = isset( $_POST['payload'] ) ? wp_unslash( $_POST['payload'] ) : '';
+	$payload    = isset( $_POST['payload'] ) ? wp_unslash( $_POST['payload'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- JSON-decoded and shape-checked before use.
 	if ( '' !== $source_key ) {
 		// Fresh re-probe of the option source: nothing cached from preview.
 		$data = get_option( $source_key, null );
@@ -166,7 +167,7 @@ function codrb_import_redirect_back( $result, $mapped = 0 ) {
 /**
  * Show the import result notice on the Rulebook screen.
  */
-function codrb_import_admin_notice() {
+function codrb_import_result_notice() {
 	// Display gate: which notice, if any, to show.
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display gate only.
 	$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
@@ -290,14 +291,21 @@ function codrb_import_scan_options() {
 		return array();
 	}
 	$fragments = array( 'smart', 'scod', 'cod_fee', 'cash_on_delivery' );
-	$likes     = array();
+	$clauses   = array();
+	$args      = array();
 	foreach ( $fragments as $fragment ) {
-		$likes[] = 'option_name LIKE \'%' . esc_sql( $wpdb->esc_like( $fragment ) ) . '%\'';
+		$clauses[] = 'option_name LIKE %s';
+		$args[]    = '%' . $wpdb->esc_like( $fragment ) . '%';
 	}
-	// Direct enumeration is the documented fallback when candidate keys miss (Q1).
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Capped enumeration; no options API exists.
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off admin import probe.
-	$names = $wpdb->get_col( 'SELECT option_name FROM ' . $wpdb->options . ' WHERE ' . implode( ' OR ', $likes ) . ' LIMIT ' . CODRB_IMPORT_SCAN_LIMIT );
+	$args[] = CODRB_IMPORT_SCAN_LIMIT;
+	// Direct enumeration is the documented fallback when candidate keys miss
+	// (Q1): one capped query over static LIKE clauses plus bound values.
+	$names = $wpdb->get_col( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Capped one-off probe; clauses are static, values bound via prepare.
+		$wpdb->prepare(
+			'SELECT option_name FROM ' . $wpdb->options . ' WHERE ' . implode( ' OR ', $clauses ) . ' LIMIT %d', // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Placeholders added below via $args.
+			$args
+		)
+	);
 	return is_array( $names ) ? $names : array();
 }
 

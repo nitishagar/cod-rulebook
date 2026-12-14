@@ -7,8 +7,8 @@
         "build": "wp-scripts build ./blocks/src/index.ts --output-path=./blocks/build --output-filename=index.js",
         "e2e": "bash scripts/e2e-matrix.sh",
         "e2e:blocks": "npx playwright test e2e/blocks-fee.spec.ts",
-        "screenshots": "npx playwright test e2e/screenshots.spec.ts",
-        "plugin-check": "npx wp-env run tests-cli -- wp plugin check cod-rulebook.php --categories=plugin_repo --require=./wp-content/plugins/plugin-check/cli.php",
+        "screenshots": "SCREENSHOTS=1 npx playwright test e2e/screenshots.spec.ts",
+        "plugin-check": "npx wp-env run tests-cli -- wp plugin check cod-rulebook --categories=plugin_repo --require=./wp-content/plugins/plugin-check/cli.php --exclude-directories=tests,e2e,scripts,test-results,node_modules,vendor,assets-src,blocks/src --exclude-files=.npmrc,.wp-env.json,.phpunit.result.cache,.gitignore,package.json,package-lock.json,composer.json,composer.lock,phpcs.xml,phpunit.xml,playwright.config.js",
         "wp": "npx wp-env run tests-cli -- wp"
     },
     "devDependencies": {

@@ -243,5 +243,6 @@ function codrb_cod_bridge_footer() {
 	$text = wp_json_encode( __( 'COD Rulebook is active.', 'cod-rulebook' ) );
 	$link = wp_json_encode( __( 'Manage the COD fee and hide rules', 'cod-rulebook' ) );
 	$url  = wp_json_encode( admin_url( 'admin.php?page=codrb-settings' ) );
-	echo '<script>document.addEventListener("DOMContentLoaded",function(){var host=document.getElementById("wpbody-content");if(!host)return;var bar=document.createElement("div");bar.className="notice notice-info";bar.style.display="block";var p=document.createElement("p");p.appendChild(document.createTextNode(' . $text . '+" "));var a=document.createElement("a");a.href=' . $url . ';a.textContent=' . $link . ';p.appendChild(a);bar.appendChild(p);host.insertBefore(bar,host.firstChild);});</script>';
+	// Strings are wp_json_encode()d for the JS context; DOM text goes through textContent, never HTML.
+	echo '<script>document.addEventListener("DOMContentLoaded",function(){var host=document.getElementById("wpbody-content");if(!host)return;var bar=document.createElement("div");bar.className="notice notice-info";bar.style.display="block";var p=document.createElement("p");p.appendChild(document.createTextNode(' . $text . '+" "));var a=document.createElement("a");a.href=' . $url . ';a.textContent=' . $link . ';p.appendChild(a);bar.appendChild(p);host.insertBefore(bar,host.firstChild);});</script>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON-encoded JS strings; see above.
 }

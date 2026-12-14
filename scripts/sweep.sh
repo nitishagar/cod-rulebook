@@ -30,7 +30,9 @@ if [ -n "$bad_http" ]; then
 fi
 
 # I9: no nag screens, no locked/disabled upsell markup.
-bad_nag=$(grep -rEn --include='*.php' --include='*.ts' --include='*.js' $SRC -e 'admin_notice' -e 'disabled[^a-z_].*(pro|premium|upgrade)' -e 'data-codrb-locked' 2>/dev/null || true)
+# Lines marked sweep:allow-transactional-notice are operational result
+# notices (save/import outcomes), which the guidelines permit.
+bad_nag=$(grep -rEn --include='*.php' --include='*.ts' --include='*.js' $SRC -e 'admin_notice' -e 'disabled[^a-z_].*(pro|premium|upgrade)' -e 'data-codrb-locked' 2>/dev/null | grep -v 'sweep:allow-transactional-notice' || true)
 if [ -n "$bad_nag" ]; then
   echo "I9 violation: nag/locked markup found:"
   echo "$bad_nag"

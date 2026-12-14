@@ -18,6 +18,11 @@
 
 defined( 'ABSPATH' ) || exit;
 
+// Sanitizer rejections below are display strings by design; every display
+// site escapes them (legacy gateway errors via wp_kses_post, our screen and
+// the import preview via esc_html), so the throw sites stay unescaped.
+// phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Escaped at display; see above.
+
 add_filter( 'woocommerce_settings_api_form_fields_cod', 'codrb_cod_form_fields' );
 add_filter( 'woocommerce_settings_api_sanitized_fields_cod', 'codrb_cod_sanitized_fields' );
 add_action( 'admin_enqueue_scripts', 'codrb_admin_assets' );
@@ -782,3 +787,5 @@ function codrb_admin_zone_list() {
 	}
 	return $zones;
 }
+
+// phpcs:enable WordPress.Security.EscapeOutput.ExceptionNotEscaped

@@ -10,9 +10,8 @@
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain: cod-rulebook
- * Domain Path: /languages
  * WC requires at least: 9.0
- * WC tested up to: 10.0
+ * WC tested up to: 11.4
  *
  * @package Cod_Rulebook
  */

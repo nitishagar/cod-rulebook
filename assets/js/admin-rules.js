@@ -106,7 +106,6 @@
 			cond.addEventListener('change', function () { rule.condition = cond.value; });
 			var amount = input(rule.amount || '', 'Amount', 10);
 			amount.addEventListener('input', function () { rule.amount = amount.value; });
-			wrap.appendChild(el('span', null, 'Cart total '));
 			wrap.appendChild(cond);
 			wrap.appendChild(amount);
 		} else if (type === 'products' || type === 'categories') {
@@ -165,7 +164,6 @@
 			);
 			rule.kind = kind.value;
 			kind.addEventListener('change', function () { rule.kind = kind.value; });
-			wrap.appendChild(el('span', null, 'Customer is '));
 			wrap.appendChild(kind);
 		} else if (type === 'virtual') {
 			var scope = select(
