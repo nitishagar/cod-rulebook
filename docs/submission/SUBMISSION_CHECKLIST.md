@@ -18,12 +18,13 @@
 - Username recorded in `readme.txt` Contributors: `________________`.
 - SVN access uses the same account; the first commit needs the approval email's repo URL.
 
-## Upload (Manual, with your credentials)
+## Upload (DONE 2026-12-14, driven by agent with user credentials)
 
-1. Upload `cod-rulebook-1.0.0.zip` at https://wordpress.org/plugins/developers/add/ .
-2. Confirm the confirmation email arrives; note the review-queue position.
-3. Reviewer replies: answer within **7 days** (replies go to the account email).
-4. After approval, check out the SVN repo and commit (see below).
+1. [x] Uploaded `cod-rulebook-1.0.0.zip` at https://wordpress.org/plugins/developers/add/ as `nitishagar`.
+2. [x] Confirmation email sent by WP.org; queue position 558 awaiting first review.
+3. [x] Slug change requested and granted: `cod-rulebook`.
+4. [ ] Reviewer replies: answer within **7 days** (replies go to nitishagar@gmail.com, subject `[WordPress Plugin Directory] Review in Progress: COD Rulebook for WooCommerce` — check spam, whitelist plugins@wordpress.org).
+5. [ ] After approval, check out the SVN repo and commit (see below). NOTE: SVN committing needs 2FA enabled on the account — enable it before approval lands.
 
 ## SVN first commit + assets (after approval)
 
