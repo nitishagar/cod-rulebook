@@ -1,0 +1,6 @@
+thoughts/
+vendor/
+node_modules/
+.wp-env/
+*.zip
+.DS_Store

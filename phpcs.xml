@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<ruleset name="COD Rulebook">
+    <description>COD Rulebook coding standard: WordPress + PHP 7.4 floor.</description>
+    <file>cod-rulebook.php</file>
+    <file>includes</file>
+    <file>tests</file>
+    <exclude-pattern>*/vendor/*</exclude-pattern>
+    <rule ref="WordPress">
+        <!-- Test method names are the documentation; docblock prose adds nothing. -->
+        <exclude-pattern>tests/*</exclude-pattern>
+    </rule>
+    <rule ref="WordPress">
+        <include-pattern>tests/*</include-pattern>
+        <exclude name="Squiz.Commenting.FileComment.MissingPackageTag"/>
+        <exclude name="Squiz.Commenting.ClassComment.Missing"/>
+        <exclude name="Squiz.Commenting.FunctionComment.Missing"/>
+    </rule>
+    <rule ref="PHPCompatibilityWP"/>
+    <config name="testVersion" value="7.4-"/>
+    <config name="minimum_supported_wp_version" value="6.5"/>
+</ruleset>
