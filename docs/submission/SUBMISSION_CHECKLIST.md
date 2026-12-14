@@ -9,7 +9,7 @@
 - [x] `npm run plugin-check` green — 0 errors, 0 warnings, Plugin Repo category (run before build-zip: the zip itself trips the compressed-files check).
 - [x] `bash scripts/build-zip.sh` green — zip under 10MB with complete file list incl. `blocks/build/`.
 - [x] `bash scripts/fresh-install-check.sh` green — clean-site activate + engine + HTTP smoke, no fatals.
-- [ ] Manual: paste `readme.txt` into the [readme validator](https://wordpress.org/plugins/developers/readme-validator/) — must pass.
+- [x] [Readme validator](https://wordpress.org/plugins/developers/readme-validator/) run 2026-12-14 via the GitHub raw URL: **0 errors**; only warning is the `nitishagar` contributor not existing on WP.org yet (resolves with Q2), plus optional Upgrade-Notice/donate-link notes.
 - [ ] Manual: eyeball `assets-src/` banner, icon, and 4 screenshots at full size.
 
 ## Account (Manual)
