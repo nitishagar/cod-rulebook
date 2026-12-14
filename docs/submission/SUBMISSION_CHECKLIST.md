@@ -6,7 +6,7 @@
 - [x] `readme.txt`: Contributors filled (Q2), ≤5 tags, ≤150-char short description, FAQ incl. Smart COD migration, 4 screenshots, changelog.
 - [x] `bash scripts/check-readme.sh` green (Stable tag == plugin version).
 - [x] `bash scripts/sweep.sh` green (I7/I8/I9).
-- [x] `npm run plugin-check` green — 0 errors, 0 warnings, Plugin Repo category.
+- [x] `npm run plugin-check` green — 0 errors, 0 warnings, Plugin Repo category (run before build-zip: the zip itself trips the compressed-files check).
 - [x] `bash scripts/build-zip.sh` green — zip under 10MB with complete file list incl. `blocks/build/`.
 - [x] `bash scripts/fresh-install-check.sh` green — clean-site activate + engine + HTTP smoke, no fatals.
 - [ ] Manual: paste `readme.txt` into the [readme validator](https://wordpress.org/plugins/developers/readme-validator/) — must pass.
