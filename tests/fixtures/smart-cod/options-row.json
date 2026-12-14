@@ -1,0 +1,14 @@
+{
+	"_synthetic": true,
+	"_note": "SYNTHETIC fixture: invented Smart COD option row for the direct-probe path.",
+	"enable_cod_fee": "yes",
+	"cod_fee_fixed": "30",
+	"cod_fee_percent": "2",
+	"cod_fee_min": "",
+	"cod_fee_max": "100",
+	"cod_fee_label": "COD charges",
+	"cod_fee_taxable": "no",
+	"hide_cod_postcodes": "302*, 110001-110010",
+	"hide_cod_min_total": "499",
+	"hide_cod_user_roles": [ "subscriber" ]
+}

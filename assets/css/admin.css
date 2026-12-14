@@ -1,0 +1,28 @@
+/* COD Rulebook admin builders. */
+.codrb-rules .codrb-rule,
+.codrb-zone-table .codrb-zone-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	align-items: center;
+	margin-bottom: 8px;
+	padding: 8px;
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	border-radius: 4px;
+}
+
+.codrb-rules .codrb-operands {
+	display: inline-flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	align-items: center;
+}
+
+.codrb-rules .codrb-zones {
+	min-width: 200px;
+}
+
+.codrb-rules .codrb-message {
+	flex: 1 1 160px;
+}

@@ -33,6 +33,10 @@ function codrb_test_default_env() {
 		'price_decimals'    => 2,
 		'zone_id'           => null,
 		'zone_by_instance'  => array(),
+		'products'          => array(),
+		'terms'             => array(),
+		'zones'             => array(),
+		'tax_classes'       => array(),
 	);
 }
 
@@ -181,8 +185,130 @@ if ( ! class_exists( 'WC_Shipping_Zones' ) ) {
 			}
 			return new Codrb_Fake_Zone( $map[ (int) $id ] );
 		}
+
+		public static function get_zone( $id ) {
+			$map = $GLOBALS['codrb_test_env']['zones'];
+			if ( ! isset( $map[ (int) $id ] ) ) {
+				return null;
+			}
+			return new Codrb_Fake_Zone( (int) $id );
+		}
 	}
 }
+
+if ( ! class_exists( 'WC_Tax' ) ) {
+	class WC_Tax {
+		public static function get_tax_classes() {
+			return $GLOBALS['codrb_test_env']['tax_classes'];
+		}
+	}
+}
+
+if ( ! class_exists( 'WC_Admin_Settings' ) ) {
+	class WC_Admin_Settings {
+		public static $errors = array();
+
+		public static function add_error( $text ) {
+			self::$errors[] = $text;
+		}
+
+		public static function reset_errors() {
+			self::$errors = array();
+		}
+	}
+}
+
+if ( ! function_exists( 'update_option' ) ) {
+	function update_option( $key, $value ) {
+		$GLOBALS['codrb_test_options'][ $key ] = $value;
+		return true;
+	}
+}
+
+if ( ! function_exists( 'sanitize_text_field' ) ) {
+	function sanitize_text_field( $value ) {
+		$value = (string) $value;
+		$value = strip_tags( $value );
+		$value = trim( $value );
+		return preg_replace( '/[\r\n\t ]+/', ' ', $value );
+	}
+}
+
+if ( ! function_exists( 'sanitize_key' ) ) {
+	function sanitize_key( $value ) {
+		$value = strtolower( (string) $value );
+		return preg_replace( '/[^a-z0-9_\-]/', '', $value );
+	}
+}
+
+if ( ! function_exists( '__' ) ) {
+	function __( $text, $domain = null ) {
+		return $text;
+	}
+}
+
+if ( ! function_exists( 'current_time' ) ) {
+	function current_time( $type ) {
+		return 'mysql' === $type ? gmdate( 'Y-m-d H:i:s' ) : time();
+	}
+}
+
+if ( ! function_exists( 'esc_sql' ) ) {
+	function esc_sql( $value ) {
+		return is_array( $value ) ? array_map( 'esc_sql', $value ) : str_replace( "'", "\\'", (string) $value );
+	}
+}
+
+if ( ! function_exists( 'get_term' ) ) {
+	function get_term( $id, $taxonomy = '' ) {
+		$map = $GLOBALS['codrb_test_env']['terms'];
+		if ( ! isset( $map[ (int) $id ] ) ) {
+			return null;
+		}
+		$term             = new stdClass();
+		$term->term_id    = (int) $id;
+		$term->taxonomy   = $taxonomy;
+		return $term;
+	}
+}
+
+if ( ! function_exists( 'wc_get_product' ) ) {
+	function wc_get_product( $id ) {
+		$map = $GLOBALS['codrb_test_env']['products'];
+		if ( ! isset( $map[ (int) $id ] ) ) {
+			return false;
+		}
+		$product     = new stdClass();
+		$product->id = (int) $id;
+		return $product;
+	}
+}
+
+if ( ! class_exists( 'Codrb_Fake_Wpdb' ) ) {
+	class Codrb_Fake_Wpdb {
+		public $options = 'wp_options';
+
+		public function esc_like( $text ) {
+			return addcslashes( (string) $text, '%_' );
+		}
+
+		public function get_col( $query ) {
+			preg_match_all( "/LIKE\\s+'%([^%]*)%'/i", (string) $query, $m );
+			$frags = array_map( 'strtolower', $m[1] );
+			$out   = array();
+			foreach ( array_keys( $GLOBALS['codrb_test_options'] ) as $name ) {
+				foreach ( $frags as $fragment ) {
+					if ( '' !== $fragment && false !== strpos( strtolower( (string) $name ), $fragment ) ) {
+						$out[] = $name;
+						break;
+					}
+				}
+			}
+			return $out;
+		}
+	}
+}
+$GLOBALS['wpdb'] = new Codrb_Fake_Wpdb();
 
 $codrb_root = dirname( dirname( __DIR__ ) );
 require_once $codrb_root . '/includes/settings-schema.php';
@@ -193,4 +319,7 @@ require_once $codrb_root . '/includes/engine.php';
 require_once $codrb_root . '/includes/hooks.php';
 require_once $codrb_root . '/includes/notes.php';
 require_once $codrb_root . '/includes/triggers.php';
+require_once $codrb_root . '/includes/settings.php';
+require_once $codrb_root . '/includes/import.php';
+require_once $codrb_root . '/includes/admin-screen.php';
 require_once $codrb_root . '/tests/unit/Fakes.php';

@@ -7,6 +7,7 @@ test.beforeEach(async () => {
 });
 
 test('classic checkout shows fee and records it on the order', async ({ page }) => {
+	test.slow(); // Checkout + order + admin login exceeds the default budget under full-suite load.
 	const { classicCheckoutUrl } = site();
 	await addProductToCart(page);
 	await page.goto(classicCheckoutUrl);

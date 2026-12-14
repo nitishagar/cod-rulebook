@@ -1,0 +1,14 @@
+{
+	"_synthetic": true,
+	"_note": "SYNTHETIC fixture: invented Smart COD JSON backup; cod_fee_max is bad on purpose.",
+	"enable_cod_fee": "yes",
+	"cod_fee_fixed": "25",
+	"cod_fee_percent": "",
+	"cod_fee_min": "",
+	"cod_fee_max": "lots",
+	"cod_fee_label": "Cash handling",
+	"cod_fee_taxable": "yes",
+	"hide_cod_postcodes": [ "400001", "400002-400010" ],
+	"hide_cod_min_total": "",
+	"hide_cod_user_roles": []
+}
