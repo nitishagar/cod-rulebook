@@ -1,0 +1,8 @@
+{
+  "name": "codrulebook-site",
+  "compatibility_date": "2026-04-27",
+  "assets": {
+    "directory": "."
+  },
+  "routes": [{ "pattern": "codrulebook.applair.in/*", "zone_id": "b3c6334eabf0eea037730812b413cee9" }]
+}

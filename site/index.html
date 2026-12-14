@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a0b0f">
+<meta name="description" content="COD Rulebook for WooCommerce — charge a cash-on-delivery fee and hide COD for risky carts, places, or customers. Free, no code, both checkouts.">
+<title>COD Rulebook for WooCommerce — Cash on delivery, under control</title>
+<link rel="icon" href="/assets/icon-256x256.png">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="https://applair.in">AppLair</a>
+    <nav>
+      <a href="#features">Features</a>
+      <a href="#rules">Rules</a>
+      <a href="#screens">Screens</a>
+      <a href="#faq">FAQ</a>
+      <a class="btn btn-sm" href="https://github.com/nitishagar/cod-rulebook">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="wrap">
+      <p class="kicker">COD Rulebook for WooCommerce</p>
+      <h1>Cash on delivery, under control.</h1>
+      <p class="lede">Charge a COD fee and switch COD off for risky carts, places, or customers — without code. Free, no upsell, no calls home.</p>
+      <p class="cta">
+        <a class="btn" href="https://github.com/nitishagar/cod-rulebook/releases/download/v1.0.0/cod-rulebook-1.0.0.zip">Download free</a>
+        <a class="btn ghost" href="https://github.com/nitishagar/cod-rulebook">Source code</a>
+      </p>
+      <p class="status"><span class="dot"></span> Submitted to WordPress.org — in review. Until approval, install from the zip above.</p>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <p class="kicker">Features</p>
+      <h2>Four things, done well.</h2>
+      <div class="grid">
+        <article class="card"><p class="glyph">◇</p><h3>COD fee</h3><p>Fixed amount, percentage, or both, clamped between a min and max. Custom label, taxable or not, with per-shipping-zone overrides.</p></article>
+        <article class="card"><p class="glyph">△</p><h3>Hide rules</h3><p>Twelve rule types combined with AND or OR. Empty set means COD is always offered — no surprises.</p></article>
+        <article class="card"><p class="glyph">◎</p><h3>Both checkouts</h3><p>One rule engine serves the classic checkout and Checkout Blocks. The fee refreshes the moment the method switches.</p></article>
+        <article class="card"><p class="glyph">✦</p><h3>Smart COD import</h3><p>One click copies the fee and rules from Smart COD's free edition — probed from the database or a JSON backup, previewed before anything changes.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <section id="rules">
+    <div class="wrap narrow">
+      <p class="kicker">Rules</p>
+      <h2>What you can target.</h2>
+      <ul class="ticks">
+        <li>Cart total above or below an amount — always measured before the fee</li>
+        <li>Products or categories, included or excluded</li>
+        <li>Shipping zone, shipping method, postcode lists, ranges (<code>302001-302020</code>), wildcards (<code>1234*</code>)</li>
+        <li>User role, guest or logged in, first order or returning</li>
+        <li>Virtual or downloadable items in the cart</li>
+      </ul>
+      <p class="dim">Every COD order records which fee and rules applied, so you can see why.</p>
+    </div>
+  </section>
+
+  <section id="screens">
+    <div class="wrap">
+      <p class="kicker">Screens</p>
+      <h2>It looks like WooCommerce, because it lives there.</h2>
+      <div class="shots">
+        <figure><img src="/assets/screenshot-1.png" alt="Rule builder on the settings screen" loading="lazy"><figcaption>The rule builder.</figcaption></figure>
+        <figure><img src="/assets/screenshot-2.png" alt="Classic checkout with the COD fee line" loading="lazy"><figcaption>Classic checkout, fee applied.</figcaption></figure>
+        <figure><img src="/assets/screenshot-3.png" alt="Blocks checkout with COD hidden" loading="lazy"><figcaption>Blocks checkout, COD hidden for a blocked pincode.</figcaption></figure>
+        <figure><img src="/assets/screenshot-4.png" alt="Smart COD import preview" loading="lazy"><figcaption>Import preview — every change shown first.</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="wrap narrow">
+      <p class="kicker">FAQ</p>
+      <h2>Short answers.</h2>
+      <details open><summary>Does it work with Checkout Blocks and classic?</summary><p>Yes, both, plus High-Performance Order Storage. Tested on WooCommerce 11.4.</p></details>
+      <details><summary>How do I move from Smart COD?</summary><p>Open WooCommerce → COD Rulebook, press Preview Smart COD import, check the before/after table, press Apply. Nothing changes until you do.</p></details>
+      <details><summary>What does it cost?</summary><p>Nothing. The 1.0 set is free with no locked features, trials, or nags.</p></details>
+      <details><summary>Does it phone home?</summary><p>No. No outside calls, no tracking on this page either.</p></details>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot-in">
+    <p>© 2026 Nitish Agarwal · <a href="https://applair.in">AppLair</a> · <a href="https://github.com/nitishagar/cod-rulebook">GitHub</a></p>
+    <p class="dim">Requires WordPress 6.5+, WooCommerce 9+, PHP 7.4+.</p>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://codrulebook.applair.in/sitemap.xml
