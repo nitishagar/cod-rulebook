@@ -192,4 +192,5 @@ require_once $codrb_root . '/includes/money.php';
 require_once $codrb_root . '/includes/engine.php';
 require_once $codrb_root . '/includes/hooks.php';
 require_once $codrb_root . '/includes/notes.php';
+require_once $codrb_root . '/includes/triggers.php';
 require_once $codrb_root . '/tests/unit/Fakes.php';

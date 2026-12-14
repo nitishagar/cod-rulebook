@@ -237,4 +237,36 @@ final class Codrb_Hooks_Test extends TestCase {
 		$this->assertNull( codrb_filter_gateways( null ) );
 		$this->assertSame( 'x', codrb_filter_gateways( 'x' ) );
 	}
+
+	public function test_method_from_body_parses_and_validates() {
+		$this->assertSame( 'cod', codrb_method_from_body( '{"payment_method":"cod"}' ) );
+		$this->assertSame( '', codrb_method_from_body( '{"id":11,"quantity":1}' ) );
+		$this->assertSame( '', codrb_method_from_body( 'not-json' ) );
+		$this->assertSame( '', codrb_method_from_body( '{"payment_method":"cod;rm"}' ) );
+		$this->assertSame( '', codrb_method_from_body( '{"payment_method":"' . str_repeat( 'a', 65 ) . '"}' ) );
+		$this->assertSame( '', codrb_method_from_body( '{"payment_method":42}' ) );
+	}
+
+	public function test_chosen_method_prefers_core_and_mirrors() {
+		$this->cart_env( array( 'chosen' => 'stripe' ) );
+		$this->assertSame( 'stripe', codrb_chosen_method() );
+		$this->assertSame( 'stripe', $GLOBALS['codrb_test_env']['session']->get( 'codrb_chosen_method' ) );
+	}
+
+	public function test_chosen_method_falls_back_to_mirror() {
+		$session = new Codrb_Fake_Session(
+			array(
+				'chosen_payment_method' => null,
+				'codrb_chosen_method'   => 'cod',
+			)
+		);
+		$GLOBALS['codrb_test_env']['woo_active'] = true;
+		$GLOBALS['codrb_test_env']['session']    = $session;
+		$this->assertSame( 'cod', codrb_chosen_method() );
+	}
+
+	public function test_chosen_method_empty_when_nothing_known() {
+		$GLOBALS['codrb_test_env']['session'] = new Codrb_Fake_Session();
+		$this->assertSame( '', codrb_chosen_method() );
+	}
 }

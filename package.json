@@ -1,0 +1,22 @@
+{
+    "name": "cod-rulebook",
+    "private": true,
+    "version": "1.0.0",
+    "description": "COD Rulebook for WooCommerce — e2e toolchain.",
+    "scripts": {
+        "build": "wp-scripts build ./blocks/src/index.ts --output-path=./blocks/build --output-filename=index.js",
+        "e2e": "bash scripts/e2e-matrix.sh",
+        "e2e:blocks": "npx playwright test e2e/blocks-fee.spec.ts",
+        "screenshots": "npx playwright test e2e/screenshots.spec.ts",
+        "plugin-check": "npx wp-env run tests-cli -- wp plugin check cod-rulebook.php --categories=plugin_repo --require=./wp-content/plugins/plugin-check/cli.php",
+        "wp": "npx wp-env run tests-cli -- wp"
+    },
+    "devDependencies": {
+        "@playwright/test": "^1.49.0",
+        "@wordpress/api-fetch": "^6.0.0",
+        "@wordpress/data": "^9.0.0",
+        "@wordpress/env": "^10.0.0",
+        "@wordpress/scripts": "^30.0.0",
+        "typescript": "^5.7.0"
+    }
+}

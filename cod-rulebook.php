@@ -30,6 +30,7 @@ require_once CODRB_DIR . '/includes/money.php';
 require_once CODRB_DIR . '/includes/engine.php';
 require_once CODRB_DIR . '/includes/hooks.php';
 require_once CODRB_DIR . '/includes/notes.php';
+require_once CODRB_DIR . '/includes/triggers.php';
 
 /**
  * Declare compatibility with WooCommerce HPOS and Checkout Blocks.

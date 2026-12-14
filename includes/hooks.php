@@ -65,6 +65,81 @@ function codrb_pay_order() {
 }
 
 /**
+ * Resolve the customer-chosen payment method id.
+ *
+ * The core `chosen_payment_method` session key is empty on every Store API
+ * totals calculation in Woo 11 (verified by probe), so on REST requests we
+ * additionally accept the method from the checkout request body, mirror it
+ * into our own session key, and fall back to the mirror when the core key
+ * is empty. Whenever the core key is present it wins and re-syncs the
+ * mirror, so the fallback can never go stale against it.
+ *
+ * @return string Method id or ''.
+ */
+function codrb_chosen_method() {
+	$session = WC()->session;
+	$core    = is_object( $session ) ? $session->get( 'chosen_payment_method' ) : null;
+	if ( is_string( $core ) && '' !== $core ) {
+		if ( is_object( $session ) && method_exists( $session, 'set' ) ) {
+			$session->set( 'codrb_chosen_method', $core );
+		}
+		return $core;
+	}
+	$from_body = codrb_store_api_body_method();
+	if ( '' !== $from_body ) {
+		if ( is_object( $session ) && method_exists( $session, 'set' ) ) {
+			$session->set( 'codrb_chosen_method', $from_body );
+		}
+		return $from_body;
+	}
+	$mirror = is_object( $session ) ? $session->get( 'codrb_chosen_method' ) : null;
+	return is_string( $mirror ) ? $mirror : '';
+}
+
+/**
+ * Read the payment method from the current Store API request body (once).
+ *
+ * Only the Store API checkout route sends `payment_method`; cart bodies do
+ * not, so this never misfires on add-item/coupon requests.
+ *
+ * @return string Method id or ''.
+ */
+function codrb_store_api_body_method() {
+	static $cached = null;
+	if ( null !== $cached ) {
+		return $cached;
+	}
+	$cached = '';
+	if ( ! defined( 'REST_REQUEST' ) || ! REST_REQUEST ) {
+		return $cached;
+	}
+	$raw = file_get_contents( 'php://input' );
+	if ( ! is_string( $raw ) || '' === $raw ) {
+		return $cached;
+	}
+	$cached = codrb_method_from_body( $raw );
+	return $cached;
+}
+
+/**
+ * Parse and validate a payment method id from a raw JSON body (pure).
+ *
+ * @param string $raw_body Raw request body.
+ * @return string Method id or ''.
+ */
+function codrb_method_from_body( $raw_body ) {
+	$decoded = json_decode( $raw_body, true );
+	if ( ! is_array( $decoded ) || ! isset( $decoded['payment_method'] ) || ! is_string( $decoded['payment_method'] ) ) {
+		return '';
+	}
+	$method = $decoded['payment_method'];
+	if ( strlen( $method ) > 64 || 1 !== preg_match( '/^[a-z0-9_-]+$/i', $method ) ) {
+		return '';
+	}
+	return $method;
+}
+
+/**
  * Fee callback for `woocommerce_cart_calculate_fees`.
  *
  * Inert on order-pay (I3: pay pages add zero fee lines). Otherwise adds one
@@ -79,7 +154,7 @@ function codrb_apply_fee( $cart ) {
 	if ( ! codrb_can_evaluate() ) {
 		return;
 	}
-	$chosen = WC()->session->get( 'chosen_payment_method' );
+	$chosen = codrb_chosen_method();
 	if ( 'cod' !== $chosen ) {
 		return;
 	}
