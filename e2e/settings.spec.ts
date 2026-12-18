@@ -119,3 +119,25 @@ test('COD screen links to the Rulebook screen', async ({ page }) => {
 	await link.click();
 	await expect(page.locator('input[name="codrb_fee_fixed"]')).toBeVisible({ timeout: 20000 });
 });
+
+test('import preview renders through the registered admin page route', async ({ page }) => {
+	wp(['option', 'update', 'smart_cod_settings', fs.readFileSync(FIXTURES + 'options-row.json', 'utf8'), '--format=json']);
+	await loginAsAdmin(page);
+	await page.goto(SETTINGS_URL);
+	await page.getByRole('link', { name: 'Preview Smart COD import' }).click();
+	await expect(page).toHaveURL(/admin\.php\?page=codrb-import/, { timeout: 20000 });
+	await expect(page.getByText('Source: option:smart_cod_settings')).toBeVisible();
+	const body = await page.locator('body').innerText();
+	expect(body).not.toContain('Fatal error');
+	expect(await page.locator('#wpbody-content script:not([src])').count()).toBe(0);
+});
+
+test('COD bridge notice is rendered from enqueued script, not a raw inline script', async ({ page }) => {
+	await loginAsAdmin(page);
+	await page.goto(COD_URL);
+	await expect(page.getByText('COD Rulebook is active.')).toBeVisible({ timeout: 20000 });
+	expect(await page.locator('script[src*="admin-bridge.js"]').count()).toBeGreaterThan(0);
+	const html = await page.content();
+	expect(html).not.toContain('document.addEventListener("DOMContentLoaded",function(){var host=document.getElementById');
+	expect(await page.locator('#wpbody-content script:not([src])').count()).toBe(0);
+});

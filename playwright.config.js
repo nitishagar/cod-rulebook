@@ -9,7 +9,7 @@ module.exports = defineConfig({
 	retries: 0,
 	timeout: 90000,
 	use: {
-		baseURL: 'http://localhost:8889',
+		baseURL: process.env.WP_BASE_URL || 'http://localhost:8889',
 		trace: 'retain-on-failure',
 		screenshot: 'only-on-failure',
 	},

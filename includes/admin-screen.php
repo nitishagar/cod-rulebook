@@ -17,7 +17,6 @@
 defined( 'ABSPATH' ) || exit;
 
 add_action( 'admin_menu', 'codrb_register_screen' );
-add_action( 'admin_footer', 'codrb_cod_bridge_footer' );
 
 /**
  * Register the WooCommerce > COD Rulebook screen.
@@ -50,6 +49,35 @@ function codrb_settings_field_map() {
 		'codrb_rules_operator' => 'codrb_sanitize_operator',
 		'codrb_rules'          => 'codrb_sanitize_rules',
 	);
+}
+
+/**
+ * Pull only known settings fields from a raw POST-like array and sanitize each.
+ *
+ * Unknown keys are dropped; field callbacks still run in
+ * codrb_settings_save_post() for strict validation and old-value fallback.
+ *
+ * @param array $source Raw POST-like array.
+ * @return array Named, entry-sanitized values.
+ */
+function codrb_settings_posted_fields( $source ) {
+	$post = array();
+	if ( ! is_array( $source ) ) {
+		return $post;
+	}
+	$keys      = array_merge( array( 'codrb_fee_enabled', 'codrb_fee_taxable' ), array_keys( codrb_settings_field_map() ) );
+	$json_keys = array( 'codrb_fee_zones', 'codrb_rules' );
+	foreach ( $keys as $key ) {
+		if ( ! array_key_exists( $key, $source ) || ! is_string( $source[ $key ] ) ) {
+			continue;
+		}
+		$value = wp_unslash( $source[ $key ] );
+		// Composite JSON fields are decoded and sanitized field-by-field in
+		// codrb_settings_save_post(); stripping tags here would hide markup from
+		// the postcode allowlist before it can reject it.
+		$post[ $key ] = in_array( $key, $json_keys, true ) ? $value : sanitize_text_field( $value );
+	}
+	return $post;
 }
 
 /**
@@ -101,7 +129,8 @@ function codrb_render_screen() {
 	$method   = isset( $_SERVER['REQUEST_METHOD'] ) ? strtoupper( sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) : '';
 	if ( 'POST' === $method ) {
 		check_admin_referer( 'codrb_settings_save' );
-		list( $merged, $errors ) = codrb_settings_save_post( wp_unslash( $_POST ), $stored );
+		$post                    = codrb_settings_posted_fields( $_POST );
+		list( $merged, $errors ) = codrb_settings_save_post( $post, $stored );
 		update_option( CODRB_OPTION, $merged );
 		$settings = array_merge( codrb_default_settings(), array_intersect_key( $merged, codrb_default_settings() ) );
 		$saved    = empty( $errors );
@@ -214,35 +243,9 @@ function codrb_render_import_section() {
 		echo '<p><a class="button button-secondary" href="' . esc_url( $url ) . '">' . esc_html__( 'Preview Smart COD import', 'cod-rulebook' ) . '</a></p>';
 	}
 	echo '<h3>' . esc_html__( 'Or upload a Smart COD backup', 'cod-rulebook' ) . '</h3>';
-	echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" enctype="multipart/form-data">';
-	echo '<input type="hidden" name="action" value="codrb_import">';
-	echo '<input type="hidden" name="step" value="preview">';
+	echo '<form method="post" action="' . esc_url( admin_url( 'admin.php?page=codrb-import' ) ) . '" enctype="multipart/form-data">';
 	wp_nonce_field( 'codrb_import_upload', 'codrb_import_upload_nonce' );
 	echo '<input type="file" name="codrb_backup" accept=".json,application/json"> ';
 	submit_button( __( 'Preview backup', 'cod-rulebook' ), 'secondary', 'codrb_upload', false );
 	echo '</form>';
-}
-
-/**
- * Bridge banner on the COD gateway screen linking to this screen.
- *
- * Injected from the footer because Woo 11 renders that screen in React,
- * which does not preserve server-rendered admin notices.
- */
-function codrb_cod_bridge_footer() {
-	// Display gate: show only on the Cash on delivery section.
-	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display gate only.
-	$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
-	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display gate only.
-	$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
-	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display gate only.
-	$section = isset( $_GET['section'] ) ? sanitize_key( wp_unslash( $_GET['section'] ) ) : '';
-	if ( 'wc-settings' !== $page || 'checkout' !== $tab || 'cod' !== $section ) {
-		return;
-	}
-	$text = wp_json_encode( __( 'COD Rulebook is active.', 'cod-rulebook' ) );
-	$link = wp_json_encode( __( 'Manage the COD fee and hide rules', 'cod-rulebook' ) );
-	$url  = wp_json_encode( admin_url( 'admin.php?page=codrb-settings' ) );
-	// Strings are wp_json_encode()d for the JS context; DOM text goes through textContent, never HTML.
-	echo '<script>document.addEventListener("DOMContentLoaded",function(){var host=document.getElementById("wpbody-content");if(!host)return;var bar=document.createElement("div");bar.className="notice notice-info";bar.style.display="block";var p=document.createElement("p");p.appendChild(document.createTextNode(' . $text . '+" "));var a=document.createElement("a");a.href=' . $url . ';a.textContent=' . $link . ';p.appendChild(a);bar.appendChild(p);host.insertBefore(bar,host.firstChild);});</script>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON-encoded JS strings; see above.
 }

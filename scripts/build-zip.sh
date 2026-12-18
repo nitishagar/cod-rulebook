@@ -26,6 +26,7 @@ REQUIRED=(
 	includes/admin-screen.php
 	assets/js/classic-recalc.js
 	assets/js/admin-rules.js
+	assets/js/admin-bridge.js
 	assets/css/admin.css
 	blocks/build/index.js
 )

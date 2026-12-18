@@ -31,11 +31,14 @@ final class Codrb_Import_Test extends TestCase {
 		$this->assertSame( '30', $source['mapped']['settings']['codrb_fee_fixed'] );
 	}
 
-	public function test_probe_finds_scan_only_key() {
-		$GLOBALS['codrb_test_options']['my_smart_cod_stuff'] = $this->fixture( 'options-row.json' );
+	public function test_probe_ignores_non_allowlisted_and_decoy_options() {
+		$GLOBALS['codrb_test_options']['my_smart_cod_stuff']          = $this->fixture( 'options-row.json' );
+		$GLOBALS['codrb_test_options']['ai_connector_openai_api_key'] = $this->fixture( 'options-row.json' );
 		$source = codrb_import_source_from_probe();
-		$this->assertTrue( $source['found'] );
-		$this->assertSame( 'option:my_smart_cod_stuff', $source['label'] );
+		$this->assertFalse( $source['found'] );
+		$this->assertSame( array( 'smart_cod_settings', 'woocommerce_smart_cod_settings', 'smartcod_settings', 'scod_settings', 'woo_smart_cod_settings' ), $GLOBALS['codrb_test_options_read'] );
+		$this->assertNotContains( 'my_smart_cod_stuff', $GLOBALS['codrb_test_options_read'] );
+		$this->assertNotContains( 'ai_connector_openai_api_key', $GLOBALS['codrb_test_options_read'] );
 	}
 
 	public function test_probe_nothing_found() {
@@ -137,5 +140,56 @@ final class Codrb_Import_Test extends TestCase {
 		$this->assertSame( array( 'a', 'b' ), codrb_import_string_list( "a,\n b " ) );
 		$this->assertSame( array( 'x' ), codrb_import_string_list( array( ' x ', '' ) ) );
 		$this->assertSame( array(), codrb_import_string_list( 42 ) );
+	}
+
+	public function test_map_from_json_skips_postcode_markup() {
+		$raw    = json_encode( array( 'cod_fee_fixed' => '5', 'hide_cod_postcodes' => array( '302001', '<script>alert(1)</script>' ) ) );
+		$mapped = codrb_import_map_smart_cod( codrb_import_parse_json( $raw ) );
+		$this->assertSame( array( 'codrb_fee_fixed' => '5' ), $mapped['settings'] );
+		$this->assertSame( array(), $mapped['rules'] );
+		$this->assertNotEmpty( $mapped['skipped'] );
+		$this->assertStringContainsString( 'hide_cod_postcodes', $mapped['skipped'][0] );
+	}
+
+	public function test_resolver_rejects_decoy_without_reading_option() {
+		$GLOBALS['codrb_test_options']['ai_connector_openai_api_key'] = $this->fixture( 'options-row.json' );
+		$resolved = codrb_import_resolve_option_source( 'ai_connector_openai_api_key' );
+		$this->assertSame( 'gone', $resolved['status'] );
+		$this->assertNotContains( 'ai_connector_openai_api_key', $GLOBALS['codrb_test_options_read'] );
+	}
+
+	public function test_apply_step_decoy_source_key_never_reads_option() {
+		$GLOBALS['codrb_test_options']['ai_connector_openai_api_key'] = $this->fixture( 'options-row.json' );
+		$_POST = array( 'source_key' => 'ai_connector_openai_api_key' );
+		$_SERVER['REQUEST_METHOD'] = 'POST';
+		try {
+			codrb_import_apply_step();
+			$this->fail( 'expected redirect' );
+		} catch ( Codrb_Test_Redirect $e ) {
+			$this->assertStringContainsString( 'codrb_import=gone', $e->url );
+		} finally {
+			$_POST = array();
+			unset( $_SERVER['REQUEST_METHOD'] );
+		}
+		$this->assertNotContains( 'ai_connector_openai_api_key', $GLOBALS['codrb_test_options_read'] );
+	}
+
+	public function test_apply_step_payload_postcode_markup_is_skipped_not_stored() {
+		$_POST = array(
+			'payload' => json_encode( array( 'hide_cod_postcodes' => array( '302001<script>alert(1)</script>' ) ) ),
+		);
+		$_SERVER['REQUEST_METHOD'] = 'POST';
+		try {
+			codrb_import_apply_step();
+			$this->fail( 'expected redirect' );
+		} catch ( Codrb_Test_Redirect $e ) {
+			$this->assertStringContainsString( 'codrb_import=done', $e->url );
+		} finally {
+			$_POST = array();
+			unset( $_SERVER['REQUEST_METHOD'] );
+		}
+		$stored = isset( $GLOBALS['codrb_test_options'][ CODRB_OPTION ] ) ? $GLOBALS['codrb_test_options'][ CODRB_OPTION ] : array();
+		$this->assertSame( array(), isset( $stored['codrb_rules'] ) ? $stored['codrb_rules'] : array() );
+		$this->assertStringNotContainsString( 'script', json_encode( $stored ) );
 	}
 }

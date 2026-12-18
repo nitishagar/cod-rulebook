@@ -22,6 +22,9 @@ test('blocks checkout shows fee only for COD', async ({ page }) => {
 	await feeVisibleBlocks(page, 'Cash on delivery fee', '20');
 	await expect(totals.getByText('Cash on delivery fee')).toHaveCount(1);
 
+	// Woo Blocks can re-render contact fields during payment/total updates; ensure
+	// the email value is present immediately before submitting the order.
+	await fillBlocksContact(page);
 	await page.getByRole('button', { name: /place order/i }).click();
 	await expect(page.getByText(/thank you|order received|order complete/i).first()).toBeVisible({ timeout: 60000 });
 	const latest = JSON.parse(wp(['wc', 'shop_order', 'list', '--user=admin', '--format=json', '--per_page=1', '--orderby=date', '--order=desc']));
