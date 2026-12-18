@@ -90,33 +90,74 @@ function codrb_import_resolve_option_source( $source_key ) {
 }
 
 /**
- * Resolve the apply step's source from a posted key or JSON payload.
+ * Transient key holding the uploaded backup's mapped preview for this user.
+ *
+ * @return string
+ */
+function codrb_import_upload_transient_key() {
+	return 'codrb_import_' . get_current_user_id();
+}
+
+/**
+ * Store the already-sanitized mapped preview for the current user (10 min TTL).
+ *
+ * @param array $mapped Mapper output.
+ */
+function codrb_import_store_upload_mapped( $mapped ) {
+	set_transient( codrb_import_upload_transient_key(), $mapped, 10 * 60 );
+}
+
+/**
+ * Read and delete the uploaded backup's transient mapped preview.
+ *
+ * @return array|null Mapper output, or null when absent/malformed.
+ */
+function codrb_import_take_upload_mapped() {
+	$key    = codrb_import_upload_transient_key();
+	$mapped = get_transient( $key );
+	delete_transient( $key );
+	if (
+		! is_array( $mapped )
+		|| ! isset( $mapped['settings'], $mapped['rules'], $mapped['skipped'] )
+		|| ! is_array( $mapped['settings'] )
+		|| ! is_array( $mapped['rules'] )
+		|| ! is_array( $mapped['skipped'] )
+	) {
+		return null;
+	}
+	return $mapped;
+}
+
+/**
+ * Resolve the apply step's source from a posted option key or upload transient.
  *
  * @param string $source_key Sanitized option key, or ''.
- * @param string $payload    Sanitized JSON payload, or ''.
- * @return array{status: string, data: array|null}
+ * @return array{status: string, mapped: array|null}
  */
-function codrb_import_resolve_apply_source( $source_key, $payload ) {
+function codrb_import_resolve_apply_source( $source_key ) {
 	if ( '' !== $source_key ) {
-		return codrb_import_resolve_option_source( $source_key );
-	}
-	if ( '' !== $payload ) {
-		try {
-			$data = codrb_import_parse_json( $payload );
-		} catch ( Exception $e ) {
+		$resolved = codrb_import_resolve_option_source( $source_key );
+		if ( 'ok' !== $resolved['status'] ) {
 			return array(
-				'status' => 'invalid',
-				'data'   => null,
+				'status' => $resolved['status'],
+				'mapped' => null,
 			);
 		}
 		return array(
 			'status' => 'ok',
-			'data'   => $data,
+			'mapped' => codrb_import_map_smart_cod( $resolved['data'] ),
+		);
+	}
+	$mapped = codrb_import_take_upload_mapped();
+	if ( null === $mapped ) {
+		return array(
+			'status' => 'gone',
+			'mapped' => null,
 		);
 	}
 	return array(
-		'status' => 'invalid',
-		'data'   => null,
+		'status' => 'ok',
+		'mapped' => $mapped,
 	);
 }
 
@@ -208,13 +249,11 @@ function codrb_import_apply_step() {
 		wp_die( esc_html__( 'Invalid import request.', 'cod-rulebook' ) );
 	}
 	$source_key = isset( $_POST['source_key'] ) ? sanitize_key( wp_unslash( $_POST['source_key'] ) ) : '';
-	$payload    = isset( $_POST['payload'] ) ? wp_unslash( $_POST['payload'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- JSON-decoded, then every field is sanitized by codrb_import_map_smart_cod() (including the postcode allowlist) before storage.
-	$resolved   = codrb_import_resolve_apply_source( $source_key, $payload );
+	$resolved   = codrb_import_resolve_apply_source( $source_key );
 	if ( 'ok' !== $resolved['status'] ) {
 		codrb_import_redirect_back( $resolved['status'] );
 	}
-	$data     = $resolved['data'];
-	$mapped   = codrb_import_map_smart_cod( $data );
+	$mapped   = $resolved['mapped'];
 	$settings = codrb_get_settings();
 	$merged   = codrb_import_merge( $settings, $mapped );
 	update_option( CODRB_OPTION, array_merge( get_option( CODRB_OPTION, array() ), $merged ) );
@@ -334,7 +373,9 @@ function codrb_import_source_from_upload( $file ) {
 	if ( ! codrb_import_looks_like_smart_cod( $data ) ) {
 		return codrb_import_describe_source( 'upload:' . $name, null, __( 'The file does not look like a Smart COD backup.', 'cod-rulebook' ) );
 	}
-	return codrb_import_describe_source( 'upload:' . $name, $data );
+	$source = codrb_import_describe_source( 'upload:' . $name, $data );
+	codrb_import_store_upload_mapped( $source['mapped'] );
+	return $source;
 }
 
 /**
@@ -634,8 +675,6 @@ function codrb_import_render_apply_form( $source ) {
 	wp_nonce_field( 'codrb_import_apply' );
 	if ( 0 === strpos( $source['label'], 'option:' ) ) {
 		echo '<input type="hidden" name="source_key" value="' . esc_attr( substr( $source['label'], 7 ) ) . '">';
-	} else {
-		echo '<input type="hidden" name="payload" value="' . esc_attr( (string) json_encode( $source['data'] ) ) . '">';
 	}
 	submit_button( __( 'Apply import', 'cod-rulebook' ), 'primary', 'codrb_apply' );
 	echo '</form>';

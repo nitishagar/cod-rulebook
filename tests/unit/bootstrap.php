@@ -7,6 +7,7 @@ define( 'ABSPATH', '/tmp/codrb-test/' );
 
 $GLOBALS['codrb_test_options'] = array();
 $GLOBALS['codrb_test_options_read'] = array();
+$GLOBALS['codrb_test_transients'] = array();
 $GLOBALS['codrb_test_env']     = codrb_test_default_env();
 $GLOBALS['codrb_test_hooks']   = array(
 	'action' => array(),
@@ -43,8 +44,9 @@ function codrb_test_default_env() {
 
 function codrb_test_reset_env() {
 	$GLOBALS['codrb_test_env']        = codrb_test_default_env();
-	$GLOBALS['codrb_test_options']    = array();
+	$GLOBALS['codrb_test_options']      = array();
 	$GLOBALS['codrb_test_options_read'] = array();
+	$GLOBALS['codrb_test_transients']   = array();
 }
 
 if ( ! function_exists( 'add_action' ) ) {
@@ -224,6 +226,29 @@ if ( ! class_exists( 'WC_Admin_Settings' ) ) {
 if ( ! function_exists( 'update_option' ) ) {
 	function update_option( $key, $value ) {
 		$GLOBALS['codrb_test_options'][ $key ] = $value;
+		return true;
+	}
+}
+
+if ( ! function_exists( 'set_transient' ) ) {
+	function set_transient( $key, $value, $expiration = 0 ) {
+		$GLOBALS['codrb_test_transients'][ $key ] = array(
+			'value'      => $value,
+			'expiration' => (int) $expiration,
+		);
+		return true;
+	}
+}
+
+if ( ! function_exists( 'get_transient' ) ) {
+	function get_transient( $key ) {
+		return isset( $GLOBALS['codrb_test_transients'][ $key ] ) ? $GLOBALS['codrb_test_transients'][ $key ]['value'] : false;
+	}
+}
+
+if ( ! function_exists( 'delete_transient' ) ) {
+	function delete_transient( $key ) {
+		unset( $GLOBALS['codrb_test_transients'][ $key ] );
 		return true;
 	}
 }

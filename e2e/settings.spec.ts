@@ -95,6 +95,7 @@ test('import preview and apply from an uploaded backup', async ({ page }) => {
 	await expect(page.getByText('Source: upload:backup-upload.json')).toBeVisible({ timeout: 20000 });
 	await expect(page.getByText('Cash handling')).toBeVisible();
 	await expect(page.getByText(/cod_fee_max/)).toBeVisible();
+	await expect(page.locator('input[name="payload"]')).toHaveCount(0);
 
 	await page.getByRole('button', { name: 'Apply import' }).click();
 	await expect(page.getByText(/imported \d+ settings and rules/)).toBeVisible({ timeout: 20000 });

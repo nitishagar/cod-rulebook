@@ -174,10 +174,35 @@ final class Codrb_Import_Test extends TestCase {
 		$this->assertNotContains( 'ai_connector_openai_api_key', $GLOBALS['codrb_test_options_read'] );
 	}
 
-	public function test_apply_step_payload_postcode_markup_is_skipped_not_stored() {
+	public function test_apply_step_forged_payload_does_not_import() {
 		$_POST = array(
-			'payload' => json_encode( array( 'hide_cod_postcodes' => array( '302001<script>alert(1)</script>' ) ) ),
+			'payload' => json_encode(
+				array(
+					'cod_fee_fixed'      => '999',
+					'hide_cod_postcodes' => array( '302001<script>alert(1)</script>' ),
+				)
+			),
 		);
+		$_SERVER['REQUEST_METHOD'] = 'POST';
+		try {
+			codrb_import_apply_step();
+			$this->fail( 'expected redirect' );
+		} catch ( Codrb_Test_Redirect $e ) {
+			$this->assertStringContainsString( 'codrb_import=gone', $e->url );
+		} finally {
+			$_POST = array();
+			unset( $_SERVER['REQUEST_METHOD'] );
+		}
+		$this->assertArrayNotHasKey( CODRB_OPTION, $GLOBALS['codrb_test_options'] );
+	}
+
+	public function test_apply_step_after_upload_preview_imports_from_user_transient_and_deletes_it() {
+		$GLOBALS['codrb_test_env']['user_id'] = 7;
+		$mapped                               = codrb_import_map_smart_cod( $this->fixture( 'backup-upload.json' ) );
+		codrb_import_store_upload_mapped( $mapped );
+		$this->assertArrayHasKey( 'codrb_import_7', $GLOBALS['codrb_test_transients'] );
+		$this->assertSame( 600, $GLOBALS['codrb_test_transients']['codrb_import_7']['expiration'] );
+		$_POST = array();
 		$_SERVER['REQUEST_METHOD'] = 'POST';
 		try {
 			codrb_import_apply_step();
@@ -188,8 +213,20 @@ final class Codrb_Import_Test extends TestCase {
 			$_POST = array();
 			unset( $_SERVER['REQUEST_METHOD'] );
 		}
-		$stored = isset( $GLOBALS['codrb_test_options'][ CODRB_OPTION ] ) ? $GLOBALS['codrb_test_options'][ CODRB_OPTION ] : array();
-		$this->assertSame( array(), isset( $stored['codrb_rules'] ) ? $stored['codrb_rules'] : array() );
-		$this->assertStringNotContainsString( 'script', json_encode( $stored ) );
+		$saved = $GLOBALS['codrb_test_options'][ CODRB_OPTION ];
+		$this->assertSame( '25', $saved['codrb_fee_fixed'] );
+		$this->assertCount( 1, $saved['codrb_rules'] );
+		$this->assertArrayNotHasKey( 'codrb_import_7', $GLOBALS['codrb_test_transients'] );
+		$_POST = array();
+		$_SERVER['REQUEST_METHOD'] = 'POST';
+		try {
+			codrb_import_apply_step();
+			$this->fail( 'expected redirect on consumed transient' );
+		} catch ( Codrb_Test_Redirect $e ) {
+			$this->assertStringContainsString( 'codrb_import=gone', $e->url );
+		} finally {
+			$_POST = array();
+			unset( $_SERVER['REQUEST_METHOD'] );
+		}
 	}
 }
