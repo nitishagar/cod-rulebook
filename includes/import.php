@@ -2,26 +2,27 @@
 /**
  * Smart COD import — one-click copy of fee + rules from Smart COD's free edition.
  *
- * Stateless `admin_post_codrb_import` handler (nonce + `manage_woocommerce`
- * cap): preview probes the database live and renders a point-in-time
- * before/after table; apply re-probes the same source and writes. No temp
- * state is kept, so preview/apply TOCTOU is accepted by design — apply
- * always uses the fresh re-probe. "Nothing found" is a first-class result.
+ * Admin page `codrb-import` (nonce + `manage_woocommerce` cap): a load-hook
+ * handler prepares the point-in-time preview or applies it before headers,
+ * then the page callback renders the before/after table. Apply re-probes the
+ * same source and writes. No temp state is kept, so preview/apply TOCTOU is
+ * accepted by design — apply always uses the fresh re-probe. "Nothing found"
+ * is a first-class result.
  *
- * Smart COD's real option keys are UNCONFIRMED (plan Q1): candidates below
- * are best guesses, backed by a capped options-table marker scan plus a
- * JSON-backup upload, so the import works even when every guess misses.
+ * Smart COD's real option keys are UNCONFIRMED (plan Q1): the explicit
+ * candidate allowlist below is the only set of options ever read, backed by
+ * a JSON-backup upload so the import works even when every guess misses.
  *
  * @package Cod_Rulebook
  */
 
 defined( 'ABSPATH' ) || exit;
 
-add_action( 'admin_post_codrb_import', 'codrb_import_dispatch' );
+add_action( 'admin_menu', 'codrb_import_register_page' );
 add_action( 'admin_notices', 'codrb_import_result_notice' ); // sweep:allow-transactional-notice -- import result only.
 
 /**
- * Best-guess Smart COD option keys (SYNTHETIC/UNCONFIRMED until a real store confirms).
+ * Explicit allowlist of Smart COD option keys (SYNTHETIC/UNCONFIRMED until a real store confirms).
  *
  * @return array
  */
@@ -56,45 +57,187 @@ function codrb_import_marker_keys() {
 }
 
 /**
- * Cap on option rows loaded during the marker scan.
- */
-const CODRB_IMPORT_SCAN_LIMIT = 50;
-
-/**
  * Cap on uploaded backup size (256 KB).
  */
 const CODRB_IMPORT_UPLOAD_LIMIT = 262144;
 
 /**
- * Dispatch preview/apply steps.
+ * Resolve one option source through the explicit allowed-key list.
+ *
+ * Never calls get_option() for a key outside codrb_import_candidate_keys().
+ *
+ * @param string $source_key Option key from a form.
+ * @return array{status: string, data: array|null}
  */
-function codrb_import_dispatch() {
+function codrb_import_resolve_option_source( $source_key ) {
+	if ( ! in_array( $source_key, codrb_import_candidate_keys(), true ) ) {
+		return array(
+			'status' => 'gone',
+			'data'   => null,
+		);
+	}
+	$data = get_option( $source_key, null );
+	if ( ! is_array( $data ) || ! codrb_import_looks_like_smart_cod( $data ) ) {
+		return array(
+			'status' => 'gone',
+			'data'   => null,
+		);
+	}
+	return array(
+		'status' => 'ok',
+		'data'   => $data,
+	);
+}
+
+/**
+ * Transient key holding the uploaded backup's mapped preview for this user.
+ *
+ * @return string
+ */
+function codrb_import_upload_transient_key() {
+	return 'codrb_import_' . get_current_user_id();
+}
+
+/**
+ * Store the already-sanitized mapped preview for the current user (10 min TTL).
+ *
+ * @param array $mapped Mapper output.
+ */
+function codrb_import_store_upload_mapped( $mapped ) {
+	set_transient( codrb_import_upload_transient_key(), $mapped, 10 * 60 );
+}
+
+/**
+ * Read and delete the uploaded backup's transient mapped preview.
+ *
+ * @return array|null Mapper output, or null when absent/malformed.
+ */
+function codrb_import_take_upload_mapped() {
+	$key    = codrb_import_upload_transient_key();
+	$mapped = get_transient( $key );
+	delete_transient( $key );
+	if (
+		! is_array( $mapped )
+		|| ! isset( $mapped['settings'], $mapped['rules'], $mapped['skipped'] )
+		|| ! is_array( $mapped['settings'] )
+		|| ! is_array( $mapped['rules'] )
+		|| ! is_array( $mapped['skipped'] )
+	) {
+		return null;
+	}
+	return $mapped;
+}
+
+/**
+ * Resolve the apply step's source from a posted option key or upload transient.
+ *
+ * @param string $source_key Sanitized option key, or ''.
+ * @return array{status: string, mapped: array|null}
+ */
+function codrb_import_resolve_apply_source( $source_key ) {
+	if ( '' !== $source_key ) {
+		$resolved = codrb_import_resolve_option_source( $source_key );
+		if ( 'ok' !== $resolved['status'] ) {
+			return array(
+				'status' => $resolved['status'],
+				'mapped' => null,
+			);
+		}
+		return array(
+			'status' => 'ok',
+			'mapped' => codrb_import_map_smart_cod( $resolved['data'] ),
+		);
+	}
+	$mapped = codrb_import_take_upload_mapped();
+	if ( null === $mapped ) {
+		return array(
+			'status' => 'gone',
+			'mapped' => null,
+		);
+	}
+	return array(
+		'status' => 'ok',
+		'mapped' => $mapped,
+	);
+}
+
+/**
+ * Register the hidden admin page that renders the import preview.
+ */
+function codrb_import_register_page() {
+	$hook = add_submenu_page(
+		'',
+		__( 'Import from Smart COD', 'cod-rulebook' ),
+		'',
+		'manage_woocommerce',
+		'codrb-import',
+		'codrb_import_render_page_callback'
+	);
+	if ( $hook ) {
+		add_action( 'load-' . $hook, 'codrb_import_handle_load' );
+	}
+}
+
+/**
+ * Hold the preview source between the load hook and the page callback.
+ *
+ * @param array|null $source Source descriptor to store, or null to read.
+ * @return array|null
+ */
+function codrb_import_page_source( $source = null ) {
+	static $current = null;
+	if ( null !== $source ) {
+		$current = $source;
+	}
+	return $current;
+}
+
+/**
+ * Handle preview/upload/apply on the page load hook, before headers are sent.
+ */
+function codrb_import_handle_load() {
 	if ( ! current_user_can( 'manage_woocommerce' ) ) {
 		wp_die( esc_html__( 'You are not allowed to import settings.', 'cod-rulebook' ) );
 	}
-	// Router read only; each branch verifies its own nonce before acting.
-	$step = isset( $_REQUEST['step'] ) ? sanitize_key( wp_unslash( $_REQUEST['step'] ) ) : 'preview'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Router; branches verify.
-	if ( 'apply' === $step ) {
+	$method = isset( $_SERVER['REQUEST_METHOD'] ) ? strtoupper( sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) : '';
+	if ( 'POST' === $method ) {
+		$upload_nonce_ok = isset( $_POST['codrb_import_upload_nonce'] ) && wp_verify_nonce( sanitize_key( wp_unslash( $_POST['codrb_import_upload_nonce'] ) ), 'codrb_import_upload' );
+		if ( $upload_nonce_ok ) {
+			codrb_import_page_source( codrb_import_preview_step() );
+			return;
+		}
 		codrb_import_apply_step();
-	} else {
-		codrb_import_preview_step();
+		return;
 	}
+	codrb_import_page_source( codrb_import_preview_step() );
+}
+
+/**
+ * Page callback: render the preview stored by the load hook.
+ */
+function codrb_import_render_page_callback() {
+	if ( ! current_user_can( 'manage_woocommerce' ) ) {
+		wp_die( esc_html__( 'You are not allowed to import settings.', 'cod-rulebook' ) );
+	}
+	$source = codrb_import_page_source();
+	if ( null === $source ) {
+		$source = codrb_import_describe_source( '', null );
+	}
+	codrb_import_render_page( $source );
 }
 
 /**
  * Preview step: GET with the preview nonce, or POST with an uploaded backup.
  *
- * Renders the point-in-time before/after table plus the apply form.
+ * @return array Source descriptor for the page callback.
  */
 function codrb_import_preview_step() {
 	$upload_nonce_ok = isset( $_POST['codrb_import_upload_nonce'] ) && wp_verify_nonce( sanitize_key( wp_unslash( $_POST['codrb_import_upload_nonce'] ) ), 'codrb_import_upload' );
 	if ( $upload_nonce_ok && isset( $_FILES['codrb_backup'] ) ) {
-		$source = codrb_import_source_from_upload( $_FILES['codrb_backup'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated inside: error code, size cap, is_uploaded_file.
-	} else {
-		check_admin_referer( 'codrb_import_preview' );
-		$source = codrb_import_source_from_probe();
+		return codrb_import_source_from_upload( $_FILES['codrb_backup'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated inside: error code, size cap, is_uploaded_file.
 	}
-	codrb_import_render_page( $source );
+	check_admin_referer( 'codrb_import_preview' );
+	return codrb_import_source_from_probe();
 }
 
 /**
@@ -106,24 +249,11 @@ function codrb_import_apply_step() {
 		wp_die( esc_html__( 'Invalid import request.', 'cod-rulebook' ) );
 	}
 	$source_key = isset( $_POST['source_key'] ) ? sanitize_key( wp_unslash( $_POST['source_key'] ) ) : '';
-	$payload    = isset( $_POST['payload'] ) ? wp_unslash( $_POST['payload'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- JSON-decoded and shape-checked before use.
-	if ( '' !== $source_key ) {
-		// Fresh re-probe of the option source: nothing cached from preview.
-		$data = get_option( $source_key, null );
-		if ( ! is_array( $data ) || ! codrb_import_looks_like_smart_cod( $data ) ) {
-			codrb_import_redirect_back( 'gone' );
-		}
-	} elseif ( '' !== $payload ) {
-		// Uploaded backups have no live source; the previewed payload round-trips.
-		try {
-			$data = codrb_import_parse_json( $payload );
-		} catch ( Exception $e ) {
-			codrb_import_redirect_back( 'invalid' );
-		}
-	} else {
-		codrb_import_redirect_back( 'invalid' );
+	$resolved   = codrb_import_resolve_apply_source( $source_key );
+	if ( 'ok' !== $resolved['status'] ) {
+		codrb_import_redirect_back( $resolved['status'] );
 	}
-	$mapped   = codrb_import_map_smart_cod( $data );
+	$mapped   = $resolved['mapped'];
 	$settings = codrb_get_settings();
 	$merged   = codrb_import_merge( $settings, $mapped );
 	update_option( CODRB_OPTION, array_merge( get_option( CODRB_OPTION, array() ), $merged ) );
@@ -139,7 +269,7 @@ function codrb_import_preview_url() {
 	if ( ! function_exists( 'wp_nonce_url' ) || ! function_exists( 'admin_url' ) ) {
 		return '';
 	}
-	return wp_nonce_url( admin_url( 'admin-post.php?action=codrb_import&step=preview' ), 'codrb_import_preview' );
+	return wp_nonce_url( admin_url( 'admin.php?page=codrb-import' ), 'codrb_import_preview' );
 }
 
 /**
@@ -197,21 +327,15 @@ function codrb_import_result_notice() {
 }
 
 /**
- * Probe for Smart COD data: candidate keys, then one capped marker scan.
+ * Probe for Smart COD data through the explicit allowlist only.
  *
  * @return array Source descriptor: found flag, label, data, mapped preview.
  */
 function codrb_import_source_from_probe() {
 	foreach ( codrb_import_candidate_keys() as $key ) {
-		$data = get_option( $key, null );
-		if ( is_array( $data ) && codrb_import_looks_like_smart_cod( $data ) ) {
-			return codrb_import_describe_source( 'option:' . $key, $data );
-		}
-	}
-	foreach ( codrb_import_scan_options() as $key ) {
-		$data = get_option( $key, null );
-		if ( is_array( $data ) && codrb_import_looks_like_smart_cod( $data ) ) {
-			return codrb_import_describe_source( 'option:' . $key, $data );
+		$resolved = codrb_import_resolve_option_source( $key );
+		if ( 'ok' === $resolved['status'] ) {
+			return codrb_import_describe_source( 'option:' . $key, $resolved['data'] );
 		}
 	}
 	return codrb_import_describe_source( '', null );
@@ -249,7 +373,9 @@ function codrb_import_source_from_upload( $file ) {
 	if ( ! codrb_import_looks_like_smart_cod( $data ) ) {
 		return codrb_import_describe_source( 'upload:' . $name, null, __( 'The file does not look like a Smart COD backup.', 'cod-rulebook' ) );
 	}
-	return codrb_import_describe_source( 'upload:' . $name, $data );
+	$source = codrb_import_describe_source( 'upload:' . $name, $data );
+	codrb_import_store_upload_mapped( $source['mapped'] );
+	return $source;
 }
 
 /**
@@ -274,39 +400,6 @@ function codrb_import_describe_source( $label, $data, $error = null ) {
 		'error'   => $error,
 		'when'    => current_time( 'mysql' ),
 	);
-}
-
-/**
- * Single capped options-table scan for Smart-COD-like option names.
- *
- * One query (`option_name LIKE` enumeration, LIMIT-capped); marker matching
- * happens in PHP on the loaded rows. The options API cannot enumerate, so a
- * direct query is required here.
- *
- * @return array Option names.
- */
-function codrb_import_scan_options() {
-	global $wpdb;
-	if ( ! isset( $wpdb ) || ! method_exists( $wpdb, 'get_col' ) ) {
-		return array();
-	}
-	$fragments = array( 'smart', 'scod', 'cod_fee', 'cash_on_delivery' );
-	$clauses   = array();
-	$args      = array();
-	foreach ( $fragments as $fragment ) {
-		$clauses[] = 'option_name LIKE %s';
-		$args[]    = '%' . $wpdb->esc_like( $fragment ) . '%';
-	}
-	$args[] = CODRB_IMPORT_SCAN_LIMIT;
-	// Direct enumeration is the documented fallback when candidate keys miss
-	// (Q1): one capped query over static LIKE clauses plus bound values.
-	$names = $wpdb->get_col( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Capped one-off probe; clauses are static, values bound via prepare.
-		$wpdb->prepare(
-			'SELECT option_name FROM ' . $wpdb->options . ' WHERE ' . implode( ' OR ', $clauses ) . ' LIMIT %d', // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Placeholders added below via $args.
-			$args
-		)
-	);
-	return is_array( $names ) ? $names : array();
 }
 
 /**
@@ -494,12 +587,6 @@ function codrb_import_merge( $current, $mapped ) {
 function codrb_import_render_page( $source ) {
 	$settings = codrb_get_settings();
 	$mapped   = $source['mapped'];
-	global $hook_suffix, $title;
-	// admin-post.php sets no screen; the header and third-party enqueue
-	// handlers expect one.
-	$hook_suffix = 'codrb-import';
-	$title       = __( 'Import from Smart COD', 'cod-rulebook' );
-	require_once ABSPATH . 'wp-admin/admin-header.php';
 	echo '<div class="wrap"><h1>' . esc_html__( 'Import from Smart COD', 'cod-rulebook' ) . '</h1>';
 	if ( null !== $source['error'] ) {
 		echo '<div class="notice notice-error"><p>' . esc_html( $source['error'] ) . '</p></div>';
@@ -521,7 +608,6 @@ function codrb_import_render_page( $source ) {
 	}
 	codrb_import_render_upload_form();
 	echo '</div>';
-	require_once ABSPATH . 'wp-admin/admin-footer.php';
 }
 
 /**
@@ -585,14 +671,10 @@ function codrb_import_render_table( $settings, $mapped ) {
  * @param array $source Source descriptor.
  */
 function codrb_import_render_apply_form( $source ) {
-	echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
-	echo '<input type="hidden" name="action" value="codrb_import">';
-	echo '<input type="hidden" name="step" value="apply">';
+	echo '<form method="post" action="' . esc_url( admin_url( 'admin.php?page=codrb-import' ) ) . '">';
 	wp_nonce_field( 'codrb_import_apply' );
 	if ( 0 === strpos( $source['label'], 'option:' ) ) {
 		echo '<input type="hidden" name="source_key" value="' . esc_attr( substr( $source['label'], 7 ) ) . '">';
-	} else {
-		echo '<input type="hidden" name="payload" value="' . esc_attr( (string) json_encode( $source['data'] ) ) . '">';
 	}
 	submit_button( __( 'Apply import', 'cod-rulebook' ), 'primary', 'codrb_apply' );
 	echo '</form>';
@@ -603,9 +685,7 @@ function codrb_import_render_apply_form( $source ) {
  */
 function codrb_import_render_upload_form() {
 	echo '<h2>' . esc_html__( 'Or upload a Smart COD backup', 'cod-rulebook' ) . '</h2>';
-	echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" enctype="multipart/form-data">';
-	echo '<input type="hidden" name="action" value="codrb_import">';
-	echo '<input type="hidden" name="step" value="preview">';
+	echo '<form method="post" action="' . esc_url( admin_url( 'admin.php?page=codrb-import' ) ) . '" enctype="multipart/form-data">';
 	wp_nonce_field( 'codrb_import_upload', 'codrb_import_upload_nonce' );
 	echo '<input type="file" name="codrb_backup" accept=".json,application/json"> ';
 	submit_button( __( 'Preview backup', 'cod-rulebook' ), 'secondary', 'codrb_upload', false );

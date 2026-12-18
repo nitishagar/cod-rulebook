@@ -48,8 +48,11 @@ export function feeSettings(extra: Record<string, unknown> = {}) {
 
 export async function loginAsAdmin(page: Page) {
 	await page.goto('/wp-login.php');
-	await page.getByLabel('Username or Email Address').fill('admin');
-	await page.getByLabel('Password', { exact: true }).fill('password');
+	// WP's wp_attempt_focus() focuses/selects #user_login after 200ms; wait for
+	// it so its focus steal cannot land a password fill in the username field.
+	await page.waitForFunction(() => document.activeElement?.id === 'user_login');
+	await page.locator('#user_login').fill('admin');
+	await page.locator('#user_pass').fill('password');
 	await page.getByRole('button', { name: 'Log In' }).click();
 	await page.waitForURL('**/wp-admin/**');
 }
@@ -61,9 +64,8 @@ export async function addProductToCart(page: Page) {
 
 export async function fillBlocksContact(page: Page, email = 'buyer@example.test') {
 	const emailField = page.getByLabel('Email address', { exact: true });
-	if (await emailField.count()) {
-		await emailField.fill(email);
-	}
+	await emailField.waitFor({ state: 'visible', timeout: 20000 });
+	await emailField.fill(email);
 }
 
 export async function fillBlocksAddress(page: Page, postcode = '110001') {

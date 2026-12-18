@@ -26,11 +26,12 @@ function seedSettings(codrbKeys) {
 
 function waitForSite(tries = 60) {
 	const http = require('http');
+	const base = (process.env.WP_BASE_URL || 'http://localhost:8889').replace(/\/+$/, '');
 	return new Promise((resolve, reject) => {
 		let n = 0;
 		const tick = () => {
 			n++;
-			const req = http.get('http://localhost:8889/wp-admin/', (res) => {
+			const req = http.get(base + '/wp-admin/', (res) => {
 				res.resume();
 				if (res.statusCode && res.statusCode < 500) return resolve();
 				if (n >= tries) return reject(new Error('site never came up'));

@@ -671,6 +671,15 @@ function codrb_sanitize_patterns( $patterns, $label ) {
 		if ( '' === $norm ) {
 			continue;
 		}
+		if ( ! preg_match( '/^[\p{L}\p{N} *\-]+$/u', $norm ) ) {
+			throw new Exception(
+				$label . sprintf(
+				/* translators: %s: postcode pattern with unsupported characters. */
+					__( ' has "%s", which contains characters not allowed in a postcode.', 'cod-rulebook' ),
+					trim( (string) $pattern )
+				)
+			);
+		}
 		if ( false !== strpos( $norm, '*' ) ) {
 			$clean[] = trim( (string) $pattern );
 			continue;
@@ -738,6 +747,22 @@ function codrb_admin_assets( $hook ) {
 		if ( 'checkout' !== $tab || 'cod' !== $section ) {
 			return;
 		}
+		wp_enqueue_script(
+			'codrb-admin-bridge',
+			plugins_url( 'assets/js/admin-bridge.js', CODRB_FILE ),
+			array(),
+			CODRB_VERSION,
+			true
+		);
+		wp_localize_script(
+			'codrb-admin-bridge',
+			'codrbBridge',
+			array(
+				'text' => __( 'COD Rulebook is active.', 'cod-rulebook' ),
+				'link' => __( 'Manage the COD fee and hide rules', 'cod-rulebook' ),
+				'url'  => admin_url( 'admin.php?page=codrb-settings' ),
+			)
+		);
 		$names = array(
 			'rulesField' => 'woocommerce_cod_codrb_rules',
 			'zonesField' => 'woocommerce_cod_codrb_fee_zones',

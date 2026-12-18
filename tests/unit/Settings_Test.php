@@ -342,4 +342,45 @@ final class Codrb_Settings_Test extends TestCase {
 		$out = codrb_cod_sanitized_fields( array( 'codrb_fee_min' => '', 'codrb_fee_max' => '50' ) );
 		$this->assertSame( '', $out['codrb_fee_min'] );
 	}
+
+	public function test_postcode_patterns_reject_markup() {
+		try {
+			codrb_sanitize_rules( '[{"type":"postcode","mode":"in","patterns":["302001<script>alert(1)</script>"]}]' );
+			$this->fail( 'markup postcode pattern must throw' );
+		} catch ( Exception $e ) {
+			$this->assertStringContainsString( 'postcode', $e->getMessage() );
+		}
+		$stored = array_merge(
+			codrb_default_settings(),
+			array( 'codrb_rules' => array( array( 'id' => 'r1', 'type' => 'virtual', 'scope' => 'only', 'message' => '' ) ) )
+		);
+		$post = codrb_settings_posted_fields(
+			array( 'codrb_rules' => json_encode( array( array( 'type' => 'postcode', 'mode' => 'in', 'patterns' => array( '302001<b>x</b>' ) ) ) ) )
+		);
+		list( $merged, $errors ) = codrb_settings_save_post( $post, $stored );
+		$this->assertNotEmpty( $errors );
+		$this->assertSame( $stored['codrb_rules'], $merged['codrb_rules'] );
+		$post = codrb_settings_posted_fields(
+			array( 'codrb_rules' => json_encode( array( array( 'type' => 'postcode', 'mode' => 'in', 'patterns' => array( '302001<script>alert(1)</script>' ) ) ) ) )
+		);
+		list( $merged, $errors ) = codrb_settings_save_post( $post, $stored );
+		$this->assertNotEmpty( $errors );
+		$this->assertSame( $stored['codrb_rules'], $merged['codrb_rules'] );
+	}
+
+	public function test_posted_fields_extractor_drops_unknown_and_sanitizes() {
+		$post = codrb_settings_posted_fields(
+			array(
+				'codrb_fee_fixed'   => ' 25 ',
+				'codrb_fee_label'   => ' <b>Fee</b> ',
+				'codrb_fee_enabled' => '1',
+				'codrb_rules'       => '[]',
+				'evil_key'          => 'do not pass',
+			)
+		);
+		$this->assertSame( array( 'codrb_fee_enabled', 'codrb_fee_fixed', 'codrb_fee_label', 'codrb_rules' ), array_keys( $post ) );
+		$this->assertSame( '25', $post['codrb_fee_fixed'] );
+		$this->assertSame( 'Fee', $post['codrb_fee_label'] );
+		$this->assertArrayNotHasKey( 'evil_key', $post );
+	}
 }
