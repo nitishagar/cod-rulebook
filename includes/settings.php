@@ -45,8 +45,8 @@ const CODRB_MAX_PATTERNS = 5000;
  */
 function codrb_cod_form_fields( $fields ) {
 	$fields['codrb_fee_title']   = array(
-		'title' => __( 'COD fee', 'cod-rulebook' ),
-		'type'  => 'title',
+		'title'       => __( 'COD fee', 'cod-rulebook' ),
+		'type'        => 'title',
 		/* translators: Brand name of this plugin. */
 		'description' => sprintf( __( 'Charged when the customer pays cash on delivery. Managed by %s.', 'cod-rulebook' ), 'COD Rulebook' ),
 	);

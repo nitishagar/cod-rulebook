@@ -12,6 +12,7 @@ rm -f "$ZIP"
 # Required runtime entries; the build fails if any is missing.
 REQUIRED=(
 	cod-rulebook.php
+	uninstall.php
 	readme.txt
 	includes/settings-schema.php
 	includes/snapshot.php
@@ -29,12 +30,14 @@ REQUIRED=(
 	assets/js/admin-bridge.js
 	assets/css/admin.css
 	blocks/build/index.js
+	blocks/build/index.asset.php
+	blocks/src/index.ts
 )
 for entry in "${REQUIRED[@]}"; do
 	[ -f "$entry" ] || { echo "build-zip: missing $entry" >&2; exit 1; }
 done
 
-zip -qr -X "$ZIP" cod-rulebook.php readme.txt includes assets blocks/build \
+zip -qr -X "$ZIP" cod-rulebook.php uninstall.php readme.txt includes assets blocks/build blocks/src \
 	-x '*/.*' '*/__MACOSX/*'
 
 SIZE="$(wc -c < "$ZIP")"

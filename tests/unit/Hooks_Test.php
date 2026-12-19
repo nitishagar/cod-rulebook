@@ -219,6 +219,23 @@ final class Codrb_Hooks_Test extends TestCase {
 		$this->assertSame( 1, $GLOBALS['codrb_test_env']['orders_calls'] );
 	}
 
+	public function test_guest_history_query_uses_billing_email_api() {
+		$this->cart_env( array( 'address' => array( 'billing_email' => 'a@x.test' ) ) );
+		$GLOBALS['codrb_test_env']['guest_total'] = 1;
+		$this->save_settings(
+			array(
+				'codrb_rules' => array(
+					array( 'id' => 'r1', 'type' => 'customer_type', 'kind' => 'returning' ),
+				),
+			)
+		);
+		codrb_filter_gateways( array( 'cod' => 'x' ) );
+		$args = $GLOBALS['codrb_test_env']['orders_last_args'];
+		$this->assertSame( 'a@x.test', $args['billing_email'] );
+		$this->assertArrayNotHasKey( 'meta_key', $args );
+		$this->assertArrayNotHasKey( 'meta_value', $args );
+	}
+
 	public function test_history_throw_degrades_open() {
 		$this->cart_env( array( 'address' => array( 'billing_email' => 'a@x.test' ) ) );
 		$GLOBALS['codrb_test_env']['guest_total'] = 'throw';

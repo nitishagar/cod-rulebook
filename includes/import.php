@@ -389,16 +389,16 @@ function codrb_import_source_from_upload( $file ) {
 function codrb_import_describe_source( $label, $data, $error = null ) {
 	$found = is_array( $data );
 	return array(
-		'found'   => $found,
-		'label'   => $label,
-		'data'    => $found ? $data : array(),
-		'mapped'  => $found ? codrb_import_map_smart_cod( $data ) : array(
+		'found'  => $found,
+		'label'  => $label,
+		'data'   => $found ? $data : array(),
+		'mapped' => $found ? codrb_import_map_smart_cod( $data ) : array(
 			'settings' => array(),
 			'rules'    => array(),
 			'skipped'  => array(),
 		),
-		'error'   => $error,
-		'when'    => current_time( 'mysql' ),
+		'error'  => $error,
+		'when'   => current_time( 'mysql' ),
 	);
 }
 
@@ -703,7 +703,7 @@ function codrb_import_display_value( $value ) {
 		return '—';
 	}
 	if ( is_array( $value ) ) {
-		return (string) json_encode( $value );
+		return (string) wp_json_encode( $value );
 	}
 	return (string) $value;
 }

@@ -4,7 +4,7 @@ Tags: cod, cash-on-delivery, woocommerce-fee, payment-rules, hide-payment-method
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.1
+Stable tag: 1.0.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -75,6 +75,10 @@ No. Everything runs on your own store. There are no locked features, trials, or 
 4. The Smart COD import preview: every change shown before anything is applied.
 
 == Changelog ==
+
+= 1.0.2 =
+
+* Pre-submission audit fixes: guest order-history lookup uses WooCommerce's billing-email order query, block recalculation source ships with the plugin, and uninstall removes only COD Rulebook settings.
 
 = 1.0.1 =
 
