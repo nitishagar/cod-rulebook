@@ -5,6 +5,7 @@ set -u
 cd "$(dirname "$0")/.." || exit 1
 
 SRC="includes cod-rulebook.php"
+[ -f uninstall.php ] && SRC="$SRC uninstall.php"
 [ -d blocks/src ] && SRC="$SRC blocks/src"
 
 fail=0

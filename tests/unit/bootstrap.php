@@ -32,6 +32,7 @@ function codrb_test_default_env() {
 		'order_count'       => 0,
 		'guest_total'       => 0,
 		'orders_calls'      => 0,
+		'orders_last_args'  => array(),
 		'price_decimals'    => 2,
 		'zone_id'           => null,
 		'zone_by_instance'  => array(),
@@ -148,6 +149,7 @@ if ( ! function_exists( 'wc_get_customer_order_count' ) ) {
 if ( ! function_exists( 'wc_get_orders' ) ) {
 	function wc_get_orders( $args ) {
 		$GLOBALS['codrb_test_env']['orders_calls']++;
+		$GLOBALS['codrb_test_env']['orders_last_args'] = $args;
 		$value = $GLOBALS['codrb_test_env']['guest_total'];
 		if ( 'throw' === $value ) {
 			throw new Exception( 'stub orders failure' );
@@ -250,6 +252,12 @@ if ( ! function_exists( 'delete_transient' ) ) {
 	function delete_transient( $key ) {
 		unset( $GLOBALS['codrb_test_transients'][ $key ] );
 		return true;
+	}
+}
+
+if ( ! function_exists( 'wp_json_encode' ) ) {
+	function wp_json_encode( $data, $options = 0, $depth = 512 ) {
+		return json_encode( $data, $options, $depth );
 	}
 }
 

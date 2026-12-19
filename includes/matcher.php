@@ -169,7 +169,7 @@ function codrb_compiled_postcode_matches( $compiled, $value ) {
  */
 function codrb_match_postcode( $patterns, $value ) {
 	static $cache = array();
-	$hash         = md5( (string) json_encode( $patterns ) );
+	$hash         = md5( (string) wp_json_encode( $patterns ) );
 	if ( ! isset( $cache[ $hash ] ) ) {
 		if ( count( $cache ) > 64 ) {
 			$cache = array();

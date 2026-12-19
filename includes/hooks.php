@@ -315,11 +315,20 @@ function codrb_cart_zone_id( $cart ) {
 function codrb_registered_history( $user_id ) {
 	try {
 		if ( $user_id <= 0 || ! function_exists( 'wc_get_customer_order_count' ) ) {
-			return array( 'count' => 0, 'unknown' => true );
+			return array(
+				'count'   => 0,
+				'unknown' => true,
+			);
 		}
-		return array( 'count' => (int) wc_get_customer_order_count( $user_id ), 'unknown' => false );
+		return array(
+			'count'   => (int) wc_get_customer_order_count( $user_id ),
+			'unknown' => false,
+		);
 	} catch ( Exception $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- degrade open by design.
-		return array( 'count' => 0, 'unknown' => true );
+		return array(
+			'count'   => 0,
+			'unknown' => true,
+		);
 	}
 }
 
@@ -332,20 +341,28 @@ function codrb_registered_history( $user_id ) {
 function codrb_guest_history( $email ) {
 	try {
 		if ( '' === trim( (string) $email ) || ! function_exists( 'wc_get_orders' ) ) {
-			return array( 'count' => 0, 'unknown' => true );
+			return array(
+				'count'   => 0,
+				'unknown' => true,
+			);
 		}
 		$query = wc_get_orders(
 			array(
-				'meta_key'   => '_billing_email',
-				'meta_value' => $email, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- single bounded lookup per evaluation.
-				'limit'      => 1,
-				'paginate'   => true,
+				'billing_email' => $email,
+				'limit'         => 1,
+				'paginate'      => true,
 			)
 		);
 		$total = ( is_object( $query ) && isset( $query->total ) ) ? (int) $query->total : 0;
-		return array( 'count' => $total, 'unknown' => false );
+		return array(
+			'count'   => $total,
+			'unknown' => false,
+		);
 	} catch ( Exception $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- degrade open by design.
-		return array( 'count' => 0, 'unknown' => true );
+		return array(
+			'count'   => 0,
+			'unknown' => true,
+		);
 	}
 }
 
