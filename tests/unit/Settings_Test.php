@@ -22,6 +22,17 @@ final class Codrb_Settings_Test extends TestCase {
 		$this->assertContains( 'codrb_admin_assets', $hooks['action']['admin_enqueue_scripts'] );
 	}
 
+	public function test_every_cod_form_field_has_default() {
+		$fields  = codrb_cod_form_fields( array() );
+		$missing = array();
+		foreach ( $fields as $key => $field ) {
+			if ( ! array_key_exists( 'default', $field ) ) {
+				$missing[] = $key;
+			}
+		}
+		$this->assertSame( array(), $missing );
+	}
+
 	public function test_checkbox() {
 		$this->assertSame( 'yes', codrb_sanitize_checkbox( '1' ) );
 		$this->assertSame( 'no', codrb_sanitize_checkbox( null ) );

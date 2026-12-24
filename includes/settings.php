@@ -47,6 +47,7 @@ function codrb_cod_form_fields( $fields ) {
 	$fields['codrb_fee_title']   = array(
 		'title'       => __( 'COD fee', 'cod-rulebook' ),
 		'type'        => 'title',
+		'default'     => '',
 		/* translators: Brand name of this plugin. */
 		'description' => sprintf( __( 'Charged when the customer pays cash on delivery. Managed by %s.', 'cod-rulebook' ), 'COD Rulebook' ),
 	);
@@ -118,6 +119,7 @@ function codrb_cod_form_fields( $fields ) {
 	$fields['codrb_rules_title']    = array(
 		'title'       => __( 'Hide-COD rules', 'cod-rulebook' ),
 		'type'        => 'title',
+		'default'     => '',
 		'description' => __( 'COD is hidden when these rules match. With no rules, COD is always offered.', 'cod-rulebook' ),
 	);
 	$fields['codrb_rules_operator'] = array(
@@ -140,6 +142,7 @@ function codrb_cod_form_fields( $fields ) {
 	$fields['codrb_import_title']   = array(
 		'title'       => __( 'Import from Smart COD', 'cod-rulebook' ),
 		'type'        => 'title',
+		'default'     => '',
 		'description' => codrb_import_link_html(),
 	);
 	return $fields;

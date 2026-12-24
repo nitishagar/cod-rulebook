@@ -112,6 +112,14 @@ test('import shows nothing-found when no source exists', async ({ page }) => {
 	await expect(page.getByText('Nothing found')).toBeVisible({ timeout: 20000 });
 });
 
+test('COD form fields pluck default without warning', async () => {
+	const out = wp([
+		'eval',
+		'set_error_handler(function($errno,$errstr){if($errno===E_WARNING&&strpos($errstr,"Undefined array key")!==false){$GLOBALS["codrb_default_warnings"]=($GLOBALS["codrb_default_warnings"]??0)+1;}return true;});$GLOBALS["codrb_default_warnings"]=0;$gw=WC()->payment_gateways()->payment_gateways()["cod"];$fields=$gw->get_form_fields();wp_list_pluck($fields,"default");restore_error_handler();echo "DEFAULT_WARNINGS:".$GLOBALS["codrb_default_warnings"];',
+	]);
+	expect(out).toContain('DEFAULT_WARNINGS:0');
+});
+
 test('COD screen links to the Rulebook screen', async ({ page }) => {
 	await loginAsAdmin(page);
 	await page.goto(COD_URL);
