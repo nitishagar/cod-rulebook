@@ -4,7 +4,7 @@ Tags: cod, cash-on-delivery, woocommerce-fee, payment-rules, hide-payment-method
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.2
+Stable tag: 1.0.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -75,6 +75,10 @@ No. Everything runs on your own store. There are no locked features, trials, or 
 4. The Smart COD import preview: every change shown before anything is applied.
 
 == Changelog ==
+
+= 1.0.3 =
+
+* Fix: the COD settings and checkout pages no longer write "Undefined array key" warnings to the PHP log.
 
 = 1.0.2 =
 
