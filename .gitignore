@@ -7,3 +7,4 @@ node_modules/
 .phpunit.result.cache
 test-results/
 playwright-report/
+.wrangler/
