@@ -141,6 +141,76 @@ test('import preview renders through the registered admin page route', async ({ 
 	expect(await page.locator('#wpbody-content script:not([src])').count()).toBe(0);
 });
 
+test('COD gateway fields omit the JSON boxes and link to the Rulebook screen', async () => {
+	const out = wp([
+		'eval',
+		'$gw=WC()->payment_gateways()->payment_gateways()["cod"];$f=$gw->get_form_fields();echo isset($f["codrb_fee_zones"])?"HAS_ZONES\n":"NO_ZONES\n";echo isset($f["codrb_rules"])?"HAS_RULES\n":"NO_RULES\n";$link="";foreach($f as $k=>$v){if(isset($v["description"])&&strpos((string)$v["description"],"codrb-settings")!==false)$link=$k;}echo "LINK:".$link."\n";',
+	]);
+	expect(out).toContain('NO_ZONES');
+	expect(out).toContain('NO_RULES');
+	expect(out).toContain('LINK:codrb_rulebook_link');
+});
+
+test('saving the COD screen keeps stored zones and rules', async () => {
+	seedSettings({
+		codrb_fee_zones: { '0': { fixed: '5', percent: '' } },
+		codrb_rules: [{ id: 'r1', type: 'virtual', scope: 'only', message: '' }],
+	});
+	const out = wp([
+		'eval',
+		// Posts nothing, which blanks the title and other options: put them back afterwards.
+		'$b=get_option("woocommerce_cod_settings");$gw=WC()->payment_gateways()->payment_gateways()["cod"];$gw->process_admin_options();$s=get_option("woocommerce_cod_settings");update_option("woocommerce_cod_settings",$b);echo "ZONES:".(isset($s["codrb_fee_zones"]["0"])?"KEPT":"LOST")."\n";echo "RULES:".(isset($s["codrb_rules"][0])?"KEPT":"LOST")."\n";',
+	]);
+	expect(out).toContain('ZONES:KEPT');
+	expect(out).toContain('RULES:KEPT');
+});
+
+test('first save with min above max clears both', async ({ page }) => {
+	wp(['eval', '$s=get_option("woocommerce_cod_settings",array());unset($s["codrb_fee_min"],$s["codrb_fee_max"]);update_option("woocommerce_cod_settings",$s);echo "OK";']);
+	await loginAsAdmin(page);
+	await page.goto(SETTINGS_URL);
+	await expect(page.locator('input[name="codrb_fee_min"]')).toBeVisible({ timeout: 20000 });
+	await page.locator('input[name="codrb_fee_min"]').fill('100');
+	await page.locator('input[name="codrb_fee_max"]').fill('10');
+	await page.locator('input[name="codrb_save"]').click();
+	await expect(page.getByText('minimum fee is above the maximum')).toBeVisible({ timeout: 20000 });
+	const saved = savedSettings();
+	expect(saved.codrb_fee_min).toBe('');
+	expect(saved.codrb_fee_max).toBe('');
+});
+
+test('import skips the minimum and maximum when the minimum is above the maximum', async ({ page }) => {
+	seedSettings({ codrb_fee_min: '5', codrb_fee_max: '50' });
+	wp(['option', 'update', 'smart_cod_settings', JSON.stringify({ enable_cod_fee: 'yes', cod_fee_fixed: '30', cod_fee_min: '100', cod_fee_max: '10' }), '--format=json']);
+
+	await loginAsAdmin(page);
+	await page.goto(SETTINGS_URL);
+	await page.getByRole('link', { name: 'Preview Smart COD import' }).click();
+	await expect(page.getByText('Source: option:smart_cod_settings')).toBeVisible({ timeout: 20000 });
+
+	await page.getByRole('button', { name: 'Apply import' }).click();
+	await expect(page.getByText(/minimum and maximum.*not imported/)).toBeVisible({ timeout: 20000 });
+
+	const saved = savedSettings();
+	expect(saved.codrb_fee_fixed).toBe('30');
+	expect(saved.codrb_fee_min).toBe('5');
+	expect(saved.codrb_fee_max).toBe('50');
+});
+
+test('fee tax class with a space can be chosen', async ({ page }) => {
+	wp(['option', 'update', 'woocommerce_tax_classes', 'Reduced rate\nZero rate']);
+	await loginAsAdmin(page);
+	await page.goto(SETTINGS_URL);
+	const select = page.locator('select[name="codrb_fee_tax_class"]');
+	await expect(select).toBeVisible({ timeout: 20000 });
+	expect(await select.locator('option[value="reduced-rate"]').textContent()).toContain('Reduced rate');
+	await select.selectOption('reduced-rate');
+	await page.locator('input[name="codrb_save"]').click();
+	await expect(page.getByText('Settings saved.')).toBeVisible({ timeout: 20000 });
+	expect(savedSettings().codrb_fee_tax_class).toBe('reduced-rate');
+	wp(['option', 'update', 'woocommerce_tax_classes', '']);
+});
+
 test('COD bridge notice is rendered from enqueued script, not a raw inline script', async ({ page }) => {
 	await loginAsAdmin(page);
 	await page.goto(COD_URL);

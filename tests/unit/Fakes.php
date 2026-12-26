@@ -172,10 +172,12 @@ class Codrb_Fake_Zone {
 class Codrb_Fake_Fee_Item {
 	private $name;
 	private $total;
+	private $meta;
 
-	public function __construct( $name, $total ) {
+	public function __construct( $name, $total, $meta = array() ) {
 		$this->name  = $name;
 		$this->total = $total;
+		$this->meta  = $meta;
 	}
 
 	public function get_name() {
@@ -184,6 +186,18 @@ class Codrb_Fake_Fee_Item {
 
 	public function get_total() {
 		return $this->total;
+	}
+
+	public function get_meta( $key ) {
+		return isset( $this->meta[ $key ] ) ? $this->meta[ $key ] : '';
+	}
+
+	public function update_meta_data( $key, $value ) {
+		$this->meta[ $key ] = $value;
+	}
+
+	public function save() {
+		return true;
 	}
 }
 

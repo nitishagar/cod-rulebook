@@ -196,6 +196,71 @@ final class Codrb_Import_Test extends TestCase {
 		$this->assertArrayNotHasKey( CODRB_OPTION, $GLOBALS['codrb_test_options'] );
 	}
 
+	public function test_apply_step_skips_bad_min_max_and_flags_redirect() {
+		$GLOBALS['codrb_test_options'][ CODRB_OPTION ] = array_merge(
+			codrb_default_settings(),
+			array( 'codrb_fee_min' => '5', 'codrb_fee_max' => '50', 'codrb_fee_fixed' => '1' )
+		);
+		$GLOBALS['codrb_test_options']['smart_cod_settings'] = array(
+			'cod_fee_fixed' => '30',
+			'cod_fee_min'   => '100',
+			'cod_fee_max'   => '10',
+		);
+		$_POST                     = array( 'source_key' => 'smart_cod_settings' );
+		$_SERVER['REQUEST_METHOD'] = 'POST';
+		try {
+			codrb_import_apply_step();
+			$this->fail( 'expected redirect' );
+		} catch ( Codrb_Test_Redirect $e ) {
+			$this->assertStringContainsString( 'codrb_import=done', $e->url );
+			$this->assertStringContainsString( 'codrb_minmax=skipped', $e->url );
+		} finally {
+			$_POST = array();
+			unset( $_SERVER['REQUEST_METHOD'] );
+		}
+		$saved = $GLOBALS['codrb_test_options'][ CODRB_OPTION ];
+		$this->assertSame( '30', $saved['codrb_fee_fixed'], 'everything else still imports' );
+		$this->assertSame( '5', $saved['codrb_fee_min'] );
+		$this->assertSame( '50', $saved['codrb_fee_max'] );
+
+		// A valid imported pair still imports, with no skip flag.
+		$GLOBALS['codrb_test_options']['smart_cod_settings'] = array(
+			'cod_fee_fixed' => '30',
+			'cod_fee_min'   => '2',
+			'cod_fee_max'   => '40',
+		);
+		$_POST                     = array( 'source_key' => 'smart_cod_settings' );
+		$_SERVER['REQUEST_METHOD'] = 'POST';
+		try {
+			codrb_import_apply_step();
+			$this->fail( 'expected redirect' );
+		} catch ( Codrb_Test_Redirect $e ) {
+			$this->assertStringContainsString( 'codrb_import=done', $e->url );
+			$this->assertStringNotContainsString( 'codrb_minmax', $e->url );
+		} finally {
+			$_POST = array();
+			unset( $_SERVER['REQUEST_METHOD'] );
+		}
+		$saved = $GLOBALS['codrb_test_options'][ CODRB_OPTION ];
+		$this->assertSame( '2', $saved['codrb_fee_min'] );
+		$this->assertSame( '40', $saved['codrb_fee_max'] );
+	}
+
+	public function test_result_notice_mentions_skipped_min_max() {
+		$_GET = array(
+			'page'         => 'codrb-settings',
+			'codrb_import' => 'done',
+			'codrb_mapped' => '3',
+			'codrb_minmax' => 'skipped',
+		);
+		ob_start();
+		codrb_import_result_notice();
+		$out  = ob_get_clean();
+		$_GET = array();
+		$this->assertStringContainsString( 'minimum and maximum', $out );
+		$this->assertStringContainsString( 'not imported', $out );
+	}
+
 	public function test_apply_step_after_upload_preview_imports_from_user_transient_and_deletes_it() {
 		$GLOBALS['codrb_test_env']['user_id'] = 7;
 		$mapped                               = codrb_import_map_smart_cod( $this->fixture( 'backup-upload.json' ) );

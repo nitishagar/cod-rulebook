@@ -217,17 +217,11 @@ function codrb_render_text_row( $name, $label, $value, $description ) {
  * @param string $current Current class slug.
  */
 function codrb_render_tax_class_row( $current ) {
-	$classes = array( '' );
-	if ( class_exists( 'WC_Tax' ) ) {
-		foreach ( (array) WC_Tax::get_tax_classes() as $class ) {
-			$classes[] = $class;
-		}
-	}
+	$options = array( '' => __( 'Standard', 'cod-rulebook' ) ) + codrb_tax_class_options();
 	echo '<tr><th scope="row"><label for="codrb_fee_tax_class">' . esc_html__( 'Fee tax class', 'cod-rulebook' ) . '</label></th><td>';
 	echo '<select id="codrb_fee_tax_class" name="codrb_fee_tax_class">';
-	foreach ( $classes as $class ) {
-		$label = '' === $class ? __( 'Standard', 'cod-rulebook' ) : $class;
-		echo '<option value="' . esc_attr( $class ) . '"' . selected( $class, $current, false ) . '>' . esc_html( $label ) . '</option>';
+	foreach ( $options as $value => $label ) {
+		echo '<option value="' . esc_attr( $value ) . '"' . selected( $value, $current, false ) . '>' . esc_html( $label ) . '</option>';
 	}
 	echo '</select></td></tr>';
 }

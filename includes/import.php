@@ -253,11 +253,17 @@ function codrb_import_apply_step() {
 	if ( 'ok' !== $resolved['status'] ) {
 		codrb_import_redirect_back( $resolved['status'] );
 	}
-	$mapped   = $resolved['mapped'];
-	$settings = codrb_get_settings();
-	$merged   = codrb_import_merge( $settings, $mapped );
-	update_option( CODRB_OPTION, array_merge( get_option( CODRB_OPTION, array() ), $merged ) );
-	codrb_import_redirect_back( 'done', count( $mapped['settings'] ) + count( $mapped['rules'] ) );
+	$mapped = $resolved['mapped'];
+	$stored = get_option( CODRB_OPTION, array() );
+	if ( ! is_array( $stored ) ) {
+		$stored = array();
+	}
+	$settings                       = codrb_get_settings();
+	$merged                         = codrb_import_merge( $settings, $mapped );
+	list( $merged, $min_max_error ) = codrb_check_min_max( $merged, $stored );
+	update_option( CODRB_OPTION, array_merge( $stored, $merged ) );
+	$touched_min_max = array_key_exists( 'codrb_fee_min', $mapped['settings'] ) || array_key_exists( 'codrb_fee_max', $mapped['settings'] );
+	codrb_import_redirect_back( 'done', count( $mapped['settings'] ) + count( $mapped['rules'] ), $touched_min_max && null !== $min_max_error );
 }
 
 /**
@@ -278,16 +284,21 @@ function codrb_import_preview_url() {
  * Our own screen, not the COD screen: Woo 11 renders the COD screen in
  * React, which does not preserve server-rendered admin notices.
  *
- * @param string $result Result flag.
- * @param int    $mapped Number of mapped entries.
+ * @param string $result         Result flag.
+ * @param int    $mapped         Number of mapped entries.
+ * @param bool   $min_max_skipped Whether the minimum/maximum were skipped by the min>max check.
  */
-function codrb_import_redirect_back( $result, $mapped = 0 ) {
+function codrb_import_redirect_back( $result, $mapped = 0, $min_max_skipped = false ) {
+	$args = array(
+		'page'         => 'codrb-settings',
+		'codrb_import' => $result,
+		'codrb_mapped' => $mapped,
+	);
+	if ( $min_max_skipped ) {
+		$args['codrb_minmax'] = 'skipped';
+	}
 	$url = add_query_arg(
-		array(
-			'page'         => 'codrb-settings',
-			'codrb_import' => $result,
-			'codrb_mapped' => $mapped,
-		),
+		$args,
 		admin_url( 'admin.php' )
 	);
 	wp_safe_redirect( $url );
@@ -311,14 +322,18 @@ function codrb_import_result_notice() {
 	}
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display gate only.
 	$mapped = isset( $_GET['codrb_mapped'] ) ? absint( wp_unslash( $_GET['codrb_mapped'] ) ) : 0;
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display gate only.
+	$minmax = isset( $_GET['codrb_minmax'] ) ? sanitize_key( wp_unslash( $_GET['codrb_minmax'] ) ) : '';
 	if ( 'done' === $result ) {
-		echo '<div class="notice notice-success is-dismissible"><p>' . esc_html(
-			sprintf(
+		$message = sprintf(
 			/* translators: %d: number of imported settings and rules. */
-				__( 'COD Rulebook: imported %d settings and rules from Smart COD.', 'cod-rulebook' ),
-				$mapped
-			)
-		) . '</p></div>';
+			__( 'COD Rulebook: imported %d settings and rules from Smart COD.', 'cod-rulebook' ),
+			$mapped
+		);
+		if ( 'skipped' === $minmax ) {
+			$message .= ' ' . __( 'The minimum and maximum fees were not imported because the minimum is above the maximum.', 'cod-rulebook' );
+		}
+		echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( $message ) . '</p></div>';
 	} elseif ( 'gone' === $result ) {
 		echo '<div class="notice notice-warning is-dismissible"><p>' . esc_html__( 'COD Rulebook: the Smart COD data changed or disappeared before Apply ran, so nothing was imported.', 'cod-rulebook' ) . '</p></div>';
 	} else {

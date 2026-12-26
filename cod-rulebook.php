@@ -3,7 +3,7 @@
  * Plugin Name: COD Rulebook for WooCommerce
  * Plugin URI: https://github.com/nitishagar/cod-rulebook
  * Description: Free cash-on-delivery fee and hide-rules for WooCommerce. Charge a COD fee and switch COD off for risky carts, places, or customers — no code needed.
- * Version: 1.0.3
+ * Version: 1.0.4
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Author: Nitish Agarwal
@@ -18,7 +18,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CODRB_VERSION', '1.0.3' );
+define( 'CODRB_VERSION', '1.0.4' );
 define( 'CODRB_FILE', __FILE__ );
 define( 'CODRB_DIR', __DIR__ );
 

@@ -286,4 +286,64 @@ final class Codrb_Hooks_Test extends TestCase {
 		$GLOBALS['codrb_test_env']['session'] = new Codrb_Fake_Session();
 		$this->assertSame( '', codrb_chosen_method() );
 	}
+
+	public function test_fee_passes_tax_slug_to_cart() {
+		$GLOBALS['codrb_test_env']['tax_classes'] = array( 'Reduced rate' );
+		$cart = $this->cart_env();
+		list( $merged, $errors ) = codrb_settings_save_post(
+			array(
+				'codrb_fee_fixed'     => '20',
+				'codrb_fee_label'     => 'COD fee',
+				'codrb_fee_tax_class' => 'reduced-rate',
+			),
+			array_merge( codrb_default_settings(), array( 'codrb_fee_enabled' => 'yes' ) )
+		);
+		$this->assertSame( array(), $errors );
+		$this->assertSame( 'reduced-rate', $merged['codrb_fee_tax_class'] );
+		$this->save_settings(
+			array(
+				'codrb_fee_enabled'   => 'yes',
+				'codrb_fee_fixed'     => '20',
+				'codrb_fee_taxable'   => 'yes',
+				'codrb_fee_tax_class' => $merged['codrb_fee_tax_class'],
+			)
+		);
+		codrb_apply_fee( $cart );
+		$this->assertCount( 1, $cart->fees );
+		$this->assertSame( 'reduced-rate', $cart->fees[0]['tax_class'] );
+		$this->assertTrue( $cart->fees[0]['taxable'] );
+	}
+
+	public function test_docs_scope_order_notes_to_checkout() {
+		$root   = dirname( dirname( __DIR__ ) );
+		$readme = file_get_contents( $root . '/readme.txt' );
+		$this->assertNotFalse( $readme );
+		$this->assertStringContainsString( 'Every COD order placed at checkout', $readme );
+		$site = file_get_contents( $root . '/site/index.html' );
+		$this->assertNotFalse( $site );
+		$this->assertStringContainsString( 'Every COD order placed at checkout', $site );
+	}
+
+	public function test_checkout_fee_item_marked_at_creation() {
+		$hooks = $GLOBALS['codrb_test_hooks'];
+		$this->assertContains( 'codrb_mark_checkout_fee_item', $hooks['action']['woocommerce_checkout_create_order_fee_item'] );
+		$this->save_settings( array( 'codrb_fee_label' => 'COD fee' ) );
+		$item = new Codrb_Fake_Fee_Item( 'COD fee', 20 );
+		codrb_mark_checkout_fee_item( $item, 'fee_key', new stdClass(), new Codrb_Fake_Order( 30 ) );
+		$this->assertSame( 'yes', $item->get_meta( '_codrb_fee' ) );
+		$other = new Codrb_Fake_Fee_Item( 'Gift wrap', 5 );
+		codrb_mark_checkout_fee_item( $other, 'fee_key_2', new stdClass(), new Codrb_Fake_Order( 30 ) );
+		$this->assertSame( '', $other->get_meta( '_codrb_fee' ), 'foreign fee lines stay unmarked' );
+	}
+
+	public function test_order_fee_items_marked_for_both_checkouts() {
+		$hooks = $GLOBALS['codrb_test_hooks'];
+		$this->assertContains( 'codrb_mark_order_fee_items', $hooks['action']['woocommerce_checkout_order_created'] );
+		$this->assertContains( 'codrb_mark_order_fee_items', $hooks['action']['woocommerce_store_api_checkout_order_processed'] );
+		$this->save_settings( array( 'codrb_fee_label' => 'COD fee' ) );
+		$item  = new Codrb_Fake_Fee_Item( 'COD fee', 20 );
+		$order = new Codrb_Fake_Order( 31, array( 'total' => 520, 'fees' => array( $item ) ) );
+		codrb_mark_order_fee_items( $order );
+		$this->assertSame( 'yes', $item->get_meta( '_codrb_fee' ) );
+	}
 }
