@@ -394,4 +394,106 @@ final class Codrb_Settings_Test extends TestCase {
 		$this->assertSame( 'Fee', $post['codrb_fee_label'] );
 		$this->assertArrayNotHasKey( 'evil_key', $post );
 	}
+
+	public function test_cod_form_fields_omit_json_boxes_and_link_to_rulebook() {
+		$fields = codrb_cod_form_fields( array() );
+		$this->assertArrayNotHasKey( 'codrb_fee_zones', $fields, 'stored arrays cannot render on the PHP COD screen' );
+		$this->assertArrayNotHasKey( 'codrb_rules', $fields, 'stored arrays cannot render on the PHP COD screen' );
+		$this->assertArrayHasKey( 'codrb_rulebook_link', $fields );
+		$this->assertStringContainsString( 'codrb-settings', $fields['codrb_rulebook_link']['description'] );
+		$this->assertArrayHasKey( 'codrb_rules_operator', $fields, 'scalar fields stay on the COD screen' );
+	}
+
+	public function test_cod_screen_save_preserves_stored_zones_and_rules() {
+		$zones = array( 3 => array( 'fixed' => '5', 'percent' => '' ) );
+		$rules = array( array( 'id' => 'r1', 'type' => 'virtual', 'scope' => 'only', 'message' => '' ) );
+		$GLOBALS['codrb_test_options'][ CODRB_OPTION ] = array_merge(
+			codrb_default_settings(),
+			array(
+				'codrb_fee_fixed' => '20',
+				'codrb_fee_zones' => $zones,
+				'codrb_rules'     => $rules,
+			)
+		);
+		// Simulate Woo's process_admin_options(): init_settings() loads the
+		// stored container, then only keys present in form_fields() are
+		// rewritten from POST (missing input falls back to the field
+		// default, exactly like get_field_value()).
+		$fields   = codrb_cod_form_fields( array() );
+		$settings = get_option( CODRB_OPTION, array() );
+		$post     = array();
+		foreach ( $fields as $key => $field ) {
+			if ( ! is_array( $field ) || ! isset( $field['type'] ) || 'title' === $field['type'] ) {
+				continue;
+			}
+			$raw = array_key_exists( $key, $post ) ? $post[ $key ] : ( isset( $field['default'] ) ? $field['default'] : '' );
+			try {
+				$settings[ $key ] = call_user_func( $field['sanitize_callback'], $raw );
+			} catch ( Exception $e ) {
+				// Woo keeps the old value when a sanitizer throws.
+			}
+		}
+		$this->assertSame( $zones, $settings['codrb_fee_zones'] );
+		$this->assertSame( $rules, $settings['codrb_rules'] );
+	}
+
+	public function test_min_max_violation_with_empty_storage_clears_both() {
+		list( $settings, $error ) = codrb_check_min_max(
+			array( 'codrb_fee_min' => '100', 'codrb_fee_max' => '10' ),
+			array()
+		);
+		$this->assertSame( '', $settings['codrb_fee_min'] );
+		$this->assertSame( '', $settings['codrb_fee_max'] );
+		$this->assertNotNull( $error );
+	}
+
+	public function test_min_max_violation_with_partial_storage() {
+		list( $settings, $error ) = codrb_check_min_max(
+			array( 'codrb_fee_min' => '100', 'codrb_fee_max' => '10' ),
+			array( 'codrb_fee_min' => '5' )
+		);
+		$this->assertSame( '5', $settings['codrb_fee_min'] );
+		$this->assertSame( '', $settings['codrb_fee_max'] );
+		$this->assertNotNull( $error );
+	}
+
+	public function test_tax_class_options_use_slugs_with_name_labels() {
+		$GLOBALS['codrb_test_env']['tax_classes'] = array( 'Reduced rate', 'Zero rate', 'books' );
+		$fields = codrb_cod_form_fields( array() );
+		$this->assertSame(
+			array(
+				''             => 'Standard',
+				'reduced-rate' => 'Reduced rate',
+				'zero-rate'    => 'Zero rate',
+				'books'        => 'books',
+			),
+			$fields['codrb_fee_tax_class']['options']
+		);
+	}
+
+	public function test_tax_class_sanitizer_accepts_slugs_and_legacy_names() {
+		$GLOBALS['codrb_test_env']['tax_classes'] = array( 'Reduced rate', 'books' );
+		$this->assertSame( 'reduced-rate', codrb_sanitize_tax_class( 'reduced-rate' ) );
+		$this->assertSame( 'reduced-rate', codrb_sanitize_tax_class( 'Reduced rate' ) );
+		$this->assertSame( 'books', codrb_sanitize_tax_class( 'books' ), 'lowercase names stored by earlier versions stay valid' );
+		try {
+			codrb_sanitize_tax_class( 'nope' );
+			$this->fail( 'unknown class must throw' );
+		} catch ( Exception $e ) {
+			$this->assertStringContainsString( 'tax class', $e->getMessage() );
+		}
+	}
+
+	public function test_tax_class_row_uses_slug_values() {
+		$GLOBALS['codrb_test_env']['tax_classes'] = array( 'Reduced rate', 'books' );
+		ob_start();
+		codrb_render_tax_class_row( 'reduced-rate' );
+		$out = ob_get_clean();
+		$this->assertStringContainsString( 'value="reduced-rate" selected="selected"', $out );
+		$this->assertStringContainsString( '>Reduced rate</option>', $out );
+		ob_start();
+		codrb_render_tax_class_row( 'books' );
+		$legacy = ob_get_clean();
+		$this->assertStringContainsString( 'value="books" selected="selected"', $legacy );
+	}
 }

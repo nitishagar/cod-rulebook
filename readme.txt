@@ -4,7 +4,7 @@ Tags: cod, cash-on-delivery, woocommerce-fee, payment-rules, hide-payment-method
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.3
+Stable tag: 1.0.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -32,7 +32,7 @@ COD orders cost more to handle and get refused more often. COD Rulebook lets you
 
 * Works with the classic checkout and Checkout Blocks; the fee and the COD option stay in sync on both.
 * Compatible with High-Performance Order Storage (HPOS).
-* Every COD order records which fee and rules applied, so you can see why.
+* Every COD order placed at checkout records which fee and rules applied, so you can see why.
 * One-click import copies the fee and rules a store saved in the free edition of Smart COD, where they are still in the database — or from a Smart COD JSON backup.
 * No calls to outside servers. No locked features, trials, or nag screens.
 
@@ -75,6 +75,14 @@ No. Everything runs on your own store. There are no locked features, trials, or 
 4. The Smart COD import preview: every change shown before anything is applied.
 
 == Changelog ==
+
+= 1.0.4 =
+
+* Fix: on older WooCommerce versions the Cash on delivery settings screen could stop with an error once hide rules or per-zone fees were saved. They are now edited only under WooCommerce > COD Rulebook.
+* Fix: when the minimum fee is above the maximum fee on a first save, both are cleared instead of keeping the bad pair; Smart COD import now skips both values too and says so on the result notice.
+* Fix: the fee tax class can now be set to classes with capitals or spaces in their names, such as Reduced rate and Zero rate.
+* Fix: renaming the fee label no longer breaks hide rules on the pay-for-order page.
+* The order-notes line now says every COD order placed at checkout records the fee and rules.
 
 = 1.0.3 =
 

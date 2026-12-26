@@ -44,78 +44,71 @@ const CODRB_MAX_PATTERNS = 5000;
  * @return array
  */
 function codrb_cod_form_fields( $fields ) {
-	$fields['codrb_fee_title']   = array(
+	$fields['codrb_fee_title']     = array(
 		'title'       => __( 'COD fee', 'cod-rulebook' ),
 		'type'        => 'title',
 		'default'     => '',
 		/* translators: Brand name of this plugin. */
 		'description' => sprintf( __( 'Charged when the customer pays cash on delivery. Managed by %s.', 'cod-rulebook' ), 'COD Rulebook' ),
 	);
-	$fields['codrb_fee_enabled'] = array(
+	$fields['codrb_fee_enabled']   = array(
 		'title'             => __( 'Enable COD fee', 'cod-rulebook' ),
 		'type'              => 'checkbox',
 		'default'           => 'no',
 		'sanitize_callback' => 'codrb_sanitize_checkbox',
 	);
-	$fields['codrb_fee_fixed']   = array(
+	$fields['codrb_fee_fixed']     = array(
 		'title'             => __( 'Fixed fee', 'cod-rulebook' ),
 		'type'              => 'price',
 		'description'       => __( 'Flat amount added to COD orders. Leave empty for none.', 'cod-rulebook' ),
 		'default'           => '',
 		'sanitize_callback' => 'codrb_sanitize_amount',
 	);
-	$fields['codrb_fee_percent'] = array(
+	$fields['codrb_fee_percent']   = array(
 		'title'             => __( 'Percentage fee', 'cod-rulebook' ),
 		'type'              => 'decimal',
 		'description'       => __( 'Percent of the cart total, e.g. 2 for 2%. Leave empty for none.', 'cod-rulebook' ),
 		'default'           => '',
 		'sanitize_callback' => 'codrb_sanitize_amount',
 	);
-	$fields['codrb_fee_min']     = array(
+	$fields['codrb_fee_min']       = array(
 		'title'             => __( 'Minimum fee', 'cod-rulebook' ),
 		'type'              => 'price',
 		'default'           => '',
 		'sanitize_callback' => 'codrb_sanitize_amount',
 	);
-	$fields['codrb_fee_max']     = array(
+	$fields['codrb_fee_max']       = array(
 		'title'             => __( 'Maximum fee', 'cod-rulebook' ),
 		'type'              => 'price',
 		'description'       => __( 'The fee is clamped between the minimum and maximum.', 'cod-rulebook' ),
 		'default'           => '',
 		'sanitize_callback' => 'codrb_sanitize_amount',
 	);
-	$fields['codrb_fee_label']   = array(
+	$fields['codrb_fee_label']     = array(
 		'title'             => __( 'Fee label', 'cod-rulebook' ),
 		'type'              => 'text',
 		'default'           => 'Cash on delivery fee',
 		'sanitize_callback' => 'codrb_sanitize_label',
 	);
-	$fields['codrb_fee_taxable'] = array(
+	$fields['codrb_fee_taxable']   = array(
 		'title'             => __( 'Fee is taxable', 'cod-rulebook' ),
 		'type'              => 'checkbox',
 		'default'           => 'no',
 		'sanitize_callback' => 'codrb_sanitize_checkbox',
 	);
-	$tax_classes                 = array( '' => __( 'Standard', 'cod-rulebook' ) );
-	if ( class_exists( 'WC_Tax' ) ) {
-		foreach ( (array) WC_Tax::get_tax_classes() as $class ) {
-			$tax_classes[ $class ] = $class;
-		}
-	}
-	$fields['codrb_fee_tax_class']  = array(
+	$tax_classes                   = array( '' => __( 'Standard', 'cod-rulebook' ) ) + codrb_tax_class_options();
+	$fields['codrb_fee_tax_class'] = array(
 		'title'             => __( 'Fee tax class', 'cod-rulebook' ),
 		'type'              => 'select',
 		'options'           => $tax_classes,
 		'default'           => '',
 		'sanitize_callback' => 'codrb_sanitize_tax_class',
 	);
-	$fields['codrb_fee_zones']      = array(
-		'title'             => __( 'Per-zone fee overrides', 'cod-rulebook' ),
-		'type'              => 'textarea',
-		'description'       => __( 'Optional fixed/percent overrides per shipping zone. Use the table above the box; the box holds the saved data.', 'cod-rulebook' ),
-		'default'           => '',
-		'sanitize_callback' => 'codrb_sanitize_fee_zones',
-	);
+	// No per-zone or rules boxes here: their stored values are arrays, which
+	// the PHP-rendered COD screen cannot show, and saving would wipe them.
+	// They live on WooCommerce > COD Rulebook instead (see the link below),
+	// and staying out of this field list keeps process_admin_options() from
+	// touching them.
 	$fields['codrb_rules_title']    = array(
 		'title'       => __( 'Hide-COD rules', 'cod-rulebook' ),
 		'type'        => 'title',
@@ -132,12 +125,11 @@ function codrb_cod_form_fields( $fields ) {
 		'default'           => 'OR',
 		'sanitize_callback' => 'codrb_sanitize_operator',
 	);
-	$fields['codrb_rules']          = array(
-		'title'             => __( 'Rules', 'cod-rulebook' ),
-		'type'              => 'textarea',
-		'description'       => __( 'Use the rule builder above the box; the box holds the saved data.', 'cod-rulebook' ),
-		'default'           => '',
-		'sanitize_callback' => 'codrb_sanitize_rules',
+	$fields['codrb_rulebook_link']  = array(
+		'title'       => __( 'Fee overrides and hide rules', 'cod-rulebook' ),
+		'type'        => 'title',
+		'default'     => '',
+		'description' => codrb_rulebook_link_html(),
 	);
 	$fields['codrb_import_title']   = array(
 		'title'       => __( 'Import from Smart COD', 'cod-rulebook' ),
@@ -163,6 +155,26 @@ function codrb_import_link_html() {
 	}
 	$link = '<a class="button button-secondary" href="' . esc_url( $url ) . '">' . esc_html__( 'Preview Smart COD import', 'cod-rulebook' ) . '</a>';
 	return '<p>' . esc_html__( 'One click copies the fee and rules a store saved in the free edition of Smart COD, where they are still in the database. Nothing changes until you press Apply on the preview screen.', 'cod-rulebook' ) . '</p><p>' . $link . '</p>';
+}
+
+/**
+ * Render the link to the Rulebook screen for the COD gateway screen.
+ *
+ * The per-zone overrides and hide rules are edited there; this screen only
+ * links to them so their stored arrays are never rendered or rewritten here.
+ *
+ * @return string
+ */
+function codrb_rulebook_link_html() {
+	$url = function_exists( 'admin_url' ) ? admin_url( 'admin.php?page=codrb-settings' ) : '';
+	if ( '' === $url ) {
+		return esc_html__( 'Edit the per-zone fee overrides and hide rules under WooCommerce > COD Rulebook.', 'cod-rulebook' );
+	}
+	return '<p>' . sprintf(
+		/* translators: %s: link to the WooCommerce > COD Rulebook screen. */
+		esc_html__( 'Edit the per-zone fee overrides and hide rules under %s.', 'cod-rulebook' ),
+		'<a href="' . esc_url( $url ) . '">' . esc_html__( 'WooCommerce > COD Rulebook', 'cod-rulebook' ) . '</a>'
+	) . '</p>';
 }
 
 /**
@@ -192,6 +204,9 @@ function codrb_cod_sanitized_fields( $settings ) {
 /**
  * Shared min>max check: restore stored values on violation.
  *
+ * A key missing from storage (first save) falls back to '' so the bad
+ * pair is never kept.
+ *
  * @param array $settings New settings.
  * @param array $stored   Stored container for restoration.
  * @return array{0: array, 1: string|null} Settings + error message or null.
@@ -204,9 +219,13 @@ function codrb_check_min_max( $settings, $stored ) {
 	}
 	if ( array_key_exists( 'codrb_fee_min', $stored ) ) {
 		$settings['codrb_fee_min'] = $stored['codrb_fee_min'];
+	} else {
+		$settings['codrb_fee_min'] = '';
 	}
 	if ( array_key_exists( 'codrb_fee_max', $stored ) ) {
 		$settings['codrb_fee_max'] = $stored['codrb_fee_max'];
+	} else {
+		$settings['codrb_fee_max'] = '';
 	}
 	return array( $settings, __( 'COD Rulebook: the minimum fee is above the maximum fee, so both were left unchanged.', 'cod-rulebook' ) );
 }
@@ -255,6 +274,45 @@ function codrb_sanitize_label( $value ) {
 }
 
 /**
+ * Fee tax class options: slug => display name, without the standard class.
+ *
+ * WooCommerce names classes with capitals and spaces ("Reduced rate") but
+ * taxes fees by slug ("reduced-rate"), so option values must be slugs.
+ * Values stored by earlier versions are lowercase names that equal their
+ * slug ("books"), and stay valid.
+ *
+ * @return array
+ */
+function codrb_tax_class_options() {
+	$options = array();
+	if ( ! class_exists( 'WC_Tax' ) ) {
+		return $options;
+	}
+	$names = array_values( (array) WC_Tax::get_tax_classes() );
+	$slugs = null;
+	if ( method_exists( 'WC_Tax', 'get_tax_class_slugs' ) ) {
+		$candidate = (array) WC_Tax::get_tax_class_slugs();
+		if ( array_values( $candidate ) === $candidate && count( $candidate ) === count( $names ) ) {
+			$slugs = array_values( $candidate );
+		}
+	}
+	foreach ( $names as $index => $name ) {
+		$name = (string) $name;
+		if ( '' === $name ) {
+			continue;
+		}
+		$slug = ( null !== $slugs && isset( $slugs[ $index ] ) && '' !== (string) $slugs[ $index ] )
+			? (string) $slugs[ $index ]
+			: sanitize_title( $name );
+		if ( '' === $slug ) {
+			continue;
+		}
+		$options[ $slug ] = $name;
+	}
+	return $options;
+}
+
+/**
  * Sanitize the fee tax class: standard or a known class slug.
  *
  * @param mixed $value Posted value.
@@ -262,11 +320,11 @@ function codrb_sanitize_label( $value ) {
  * @throws Exception On an unknown class; the old value is kept.
  */
 function codrb_sanitize_tax_class( $value ) {
-	$value = sanitize_key( (string) $value );
+	$value = sanitize_title( (string) $value );
 	if ( '' === $value ) {
 		return '';
 	}
-	if ( class_exists( 'WC_Tax' ) && ! in_array( $value, (array) WC_Tax::get_tax_classes(), true ) ) {
+	if ( class_exists( 'WC_Tax' ) && ! array_key_exists( $value, codrb_tax_class_options() ) ) {
 		throw new Exception( __( 'COD Rulebook: unknown fee tax class.', 'cod-rulebook' ) );
 	}
 	return $value;
@@ -722,7 +780,10 @@ function codrb_sanitize_patterns( $patterns, $label ) {
 }
 
 /**
- * Enqueue the rule-builder assets on our screen and the legacy COD screen.
+ * Enqueue the rule-builder assets on our screen and the bridge notice on the COD screen.
+ *
+ * The builders run only where the JSON boxes live (WooCommerce > COD
+ * Rulebook); the COD screen keeps just the bridge notice linking there.
  *
  * @param string $hook Current admin hook suffix (unused; hook signature).
  */
@@ -766,10 +827,7 @@ function codrb_admin_assets( $hook ) {
 				'url'  => admin_url( 'admin.php?page=codrb-settings' ),
 			)
 		);
-		$names = array(
-			'rulesField' => 'woocommerce_cod_codrb_rules',
-			'zonesField' => 'woocommerce_cod_codrb_fee_zones',
-		);
+		return;
 	}
 	if ( null === $names ) {
 		return;

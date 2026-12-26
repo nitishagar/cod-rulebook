@@ -19,6 +19,15 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
+ * Order fee item meta marking our own fee lines.
+ *
+ * The leading underscore keeps it off the order screen, like other
+ * internal item meta. The pay-page snapshot reads it so a later label
+ * rename cannot turn our old fee into goods.
+ */
+const CODRB_FEE_META = '_codrb_fee';
+
+/**
  * Shared entry guard: true when evaluation is safe and meaningful.
  *
  * Inert without Woo, in admin-save contexts (so manual-order screens keep
@@ -367,10 +376,24 @@ function codrb_guest_history( $email ) {
 }
 
 /**
+ * Whether an order fee item is ours (carries our mark).
+ *
+ * @param object $fee_item Order fee item.
+ * @return bool
+ */
+function codrb_is_own_fee_item( $fee_item ) {
+	return is_object( $fee_item )
+		&& method_exists( $fee_item, 'get_meta' )
+		&& 'yes' === $fee_item->get_meta( CODRB_FEE_META );
+}
+
+/**
  * Build a snapshot from an order (order-pay surface).
  *
  * The pre-fee total is the order total minus our own fee lines, so
  * thresholds never read fee-inclusive values (I4 on the order surface).
+ * Marked lines are ours whatever they are named; only orders without any
+ * marked line fall back to matching the current label.
  *
  * @param object $order     WC_Order.
  * @param string $fee_label Our configured fee label.
@@ -380,9 +403,22 @@ function codrb_snapshot_from_order( $order, $fee_label ) {
 	$snapshot                 = codrb_default_snapshot();
 	$snapshot['is_order_pay'] = true;
 
+	$fees       = $order->get_fees();
+	$has_marked = false;
+	if ( is_array( $fees ) ) {
+		foreach ( $fees as $fee_item ) {
+			if ( codrb_is_own_fee_item( $fee_item ) ) {
+				$has_marked = true;
+				break;
+			}
+		}
+	}
 	$total = (float) $order->get_total();
-	foreach ( $order->get_fees() as $fee_item ) {
-		if ( is_object( $fee_item ) && method_exists( $fee_item, 'get_name' ) && $fee_item->get_name() === $fee_label ) {
+	foreach ( (array) $fees as $fee_item ) {
+		if ( ! is_object( $fee_item ) || ! method_exists( $fee_item, 'get_name' ) || ! method_exists( $fee_item, 'get_total' ) ) {
+			continue;
+		}
+		if ( codrb_is_own_fee_item( $fee_item ) || ( ! $has_marked && $fee_item->get_name() === $fee_label ) ) {
 			$total -= (float) $fee_item->get_total();
 		}
 	}
@@ -465,5 +501,62 @@ function codrb_order_zone_id( $instance_id ) {
 	}
 }
 
+/**
+ * Mark our fee line as Woo copies cart fees onto a new order.
+ *
+ * Runs before Woo saves the item, so update_meta_data() is enough; Woo
+ * persists it with the item. Only the line named with our current label
+ * is marked. The pay page creates no fee lines, so it needs no marking —
+ * the snapshot just reads the marks left at checkout.
+ *
+ * @param object $item        WC_Order_Item_Fee being created.
+ * @param string $cart_fee_key Cart fee key (unused; hook signature).
+ * @param object $cart_fee    Cart fee object (unused; hook signature).
+ * @param object $order       WC_Order (unused; hook signature).
+ */
+function codrb_mark_checkout_fee_item( $item, $cart_fee_key, $cart_fee, $order ) {
+	unset( $cart_fee_key, $cart_fee, $order ); // Hook signature requires the parameters.
+	if ( ! is_object( $item ) || ! method_exists( $item, 'get_name' ) || ! method_exists( $item, 'update_meta_data' ) ) {
+		return;
+	}
+	if ( $item->get_name() !== (string) codrb_get_settings()['codrb_fee_label'] ) {
+		return;
+	}
+	$item->update_meta_data( CODRB_FEE_META, 'yes' );
+}
+
+/**
+ * Mark our fee lines on a new order (classic + Store API backstop).
+ *
+ * The item-level hook above may not fire on every creation path, so both
+ * order-processed hooks re-mark any unmarked line carrying our label.
+ *
+ * @param object $order WC_Order.
+ */
+function codrb_mark_order_fee_items( $order ) {
+	if ( ! is_object( $order ) || ! method_exists( $order, 'get_fees' ) ) {
+		return;
+	}
+	$label = (string) codrb_get_settings()['codrb_fee_label'];
+	foreach ( (array) $order->get_fees() as $fee_item ) {
+		if ( ! is_object( $fee_item ) || ! method_exists( $fee_item, 'get_name' ) || ! method_exists( $fee_item, 'update_meta_data' ) ) {
+			continue;
+		}
+		if ( codrb_is_own_fee_item( $fee_item ) ) {
+			continue;
+		}
+		if ( $fee_item->get_name() !== $label ) {
+			continue;
+		}
+		$fee_item->update_meta_data( CODRB_FEE_META, 'yes' );
+		if ( method_exists( $fee_item, 'save' ) ) {
+			$fee_item->save();
+		}
+	}
+}
+
 add_action( 'woocommerce_cart_calculate_fees', 'codrb_apply_fee' );
 add_filter( 'woocommerce_available_payment_gateways', 'codrb_filter_gateways' );
+add_action( 'woocommerce_checkout_create_order_fee_item', 'codrb_mark_checkout_fee_item', 10, 4 );
+add_action( 'woocommerce_checkout_order_created', 'codrb_mark_order_fee_items' );
+add_action( 'woocommerce_store_api_checkout_order_processed', 'codrb_mark_order_fee_items' );

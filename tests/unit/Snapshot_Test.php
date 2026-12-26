@@ -6,8 +6,34 @@
 use PHPUnit\Framework\TestCase;
 
 final class Codrb_Snapshot_Test extends TestCase {
+	protected function setUp(): void {
+		codrb_test_reset_env();
+		Codrb_Fake_Order::reset_store();
+	}
+
 	public function test_prefee_total_sums_parts() {
 		$this->assertSame( 1150.5, codrb_prefee_total( 1000.0, 100.0, 40.5, 10.0 ) );
+	}
+
+	public function test_order_snapshot_subtracts_marked_fee_after_rename() {
+		$fee = new Codrb_Fake_Fee_Item( 'Old label', 20 );
+		$fee->update_meta_data( '_codrb_fee', 'yes' );
+		$order    = new Codrb_Fake_Order( 21, array( 'total' => 520, 'fees' => array( $fee ) ) );
+		$snapshot = codrb_snapshot_from_order( $order, 'New label' );
+		$this->assertSame( 500.0, $snapshot['prefee_total'] );
+	}
+
+	public function test_order_snapshot_prefers_marks_over_current_label() {
+		$marked = new Codrb_Fake_Fee_Item( 'Old label', 20 );
+		$marked->update_meta_data( '_codrb_fee', 'yes' );
+		$other    = new Codrb_Fake_Fee_Item( 'New label', 15 );
+		$order    = new Codrb_Fake_Order( 22, array( 'total' => 535, 'fees' => array( $marked, $other ) ) );
+		$snapshot = codrb_snapshot_from_order( $order, 'New label' );
+		$this->assertSame( 515.0, $snapshot['prefee_total'] );
+		// Orders without any marked line keep matching the label as before.
+		$legacy   = new Codrb_Fake_Order( 23, array( 'total' => 520, 'fees' => array( new Codrb_Fake_Fee_Item( 'Current label', 20 ) ) ) );
+		$snapshot = codrb_snapshot_from_order( $legacy, 'Current label' );
+		$this->assertSame( 500.0, $snapshot['prefee_total'] );
 	}
 
 	public function test_default_snapshot_defines_everything() {
