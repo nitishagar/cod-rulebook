@@ -158,7 +158,8 @@ test('saving the COD screen keeps stored zones and rules', async () => {
 	});
 	const out = wp([
 		'eval',
-		'$gw=WC()->payment_gateways()->payment_gateways()["cod"];$gw->process_admin_options();$s=get_option("woocommerce_cod_settings");echo "ZONES:".(isset($s["codrb_fee_zones"]["0"])?"KEPT":"LOST")."\n";echo "RULES:".(isset($s["codrb_rules"][0])?"KEPT":"LOST")."\n";',
+		// Posts nothing, which blanks the title and other options: put them back afterwards.
+		'$b=get_option("woocommerce_cod_settings");$gw=WC()->payment_gateways()->payment_gateways()["cod"];$gw->process_admin_options();$s=get_option("woocommerce_cod_settings");update_option("woocommerce_cod_settings",$b);echo "ZONES:".(isset($s["codrb_fee_zones"]["0"])?"KEPT":"LOST")."\n";echo "RULES:".(isset($s["codrb_rules"][0])?"KEPT":"LOST")."\n";',
 	]);
 	expect(out).toContain('ZONES:KEPT');
 	expect(out).toContain('RULES:KEPT');
