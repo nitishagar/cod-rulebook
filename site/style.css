@@ -1,21 +1,21 @@
-/* COD Rulebook site — AppLair theme language: near-black, violet→cyan, plain type. */
+/* Plugin site — AppLair theme language: near-black, violet→cyan, plain type. */
 :root {
   --bg: #0a0b0f;
   --bg-elev: #12141c;
   --text: #e7e9ef;
   --text-dim: #9aa0b4;
-  --text-faint: #6b7184;
+  --text-faint: #9097ab;
   --border: rgba(255, 255, 255, 0.08);
   --accent-a: #8b5cf6;
   --accent-b: #06b6d4;
-  --gradient: linear-gradient(135deg, var(--accent-a) 0%, var(--accent-b) 100%);
+  --gradient: linear-gradient(135deg, #7c3aed 0%, #0e7490 100%); /* white text passes 4.5:1 on both ends */
   --radius: 14px;
   --maxw: 1120px;
   --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Inter, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; scroll-padding-top: 76px; }
 body {
   margin: 0; background: var(--bg); color: var(--text);
   font-family: var(--font); line-height: 1.65;
@@ -30,12 +30,17 @@ code {
 }
 
 /* Nav */
-.nav { border-bottom: 1px solid var(--border); position: sticky; top: 0; background: rgba(10, 11, 15, 0.85); backdrop-filter: blur(8px); }
+.nav { border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 1; background: rgba(10, 11, 15, 0.85); backdrop-filter: blur(8px); }
 .nav-in { display: flex; align-items: center; justify-content: space-between; height: 60px; }
-.brand { font-weight: 700; text-decoration: none; letter-spacing: -0.01em; }
+.brand { display: inline-flex; align-items: center; gap: 0.6rem; min-height: 44px; font-weight: 700; text-decoration: none; letter-spacing: -0.01em; }
 .nav nav { display: flex; gap: 1.25rem; align-items: center; }
 .nav nav a { text-decoration: none; color: var(--text-dim); font-size: 0.95rem; }
 .nav nav a:hover { color: var(--text); }
+
+.brand img { border-radius: 7px; display: block; }
+.nav nav a:not(.btn) { padding: 0.6rem 0; }
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 1rem; top: 0.5rem; z-index: 2; background: var(--bg-elev); padding: 0.6rem 1rem; border-radius: 8px; }
 
 /* Buttons */
 .btn {
@@ -44,7 +49,7 @@ code {
   text-decoration: none; border: 0;
 }
 .btn.ghost { background: transparent; border: 1px solid var(--accent-a); color: var(--text) !important; }
-.btn-sm { padding: 0.4rem 0.9rem; font-size: 0.85rem; }
+.btn-sm { padding: 0.55rem 1rem; font-size: 0.85rem; }
 
 /* Hero */
 .hero { padding: 5rem 0 4rem; }
@@ -76,10 +81,19 @@ section { padding: 3.5rem 0; border-top: 1px solid var(--border); }
 .ticks li::before { content: "✓"; position: absolute; left: 0; color: var(--accent-b); }
 .dim { color: var(--text-dim); }
 
+.news { margin: 0; padding-left: 1.2rem; }
+.news li { padding: 0.35rem 0; }
+.news li::marker { color: var(--accent-b); }
+a.card { text-decoration: none; display: block; }
+a.card:hover { border-color: var(--accent-a); }
+
 /* Screens */
-.shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.25rem; }
+.shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 1.25rem; }
 .shots figure { margin: 0; background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
-.shots img { width: 100%; display: block; }
+.shots a { display: block; }
+.shots img { width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; display: block; }
+.shots a:hover img { opacity: 0.9; }
+.hint { margin: -1.25rem 0 1.5rem; }
 .shots figcaption { padding: 0.8rem 1rem; color: var(--text-dim); font-size: 0.9rem; }
 
 /* FAQ */
@@ -91,9 +105,11 @@ details p { padding: 0 1.25rem 1rem; margin: 0; color: var(--text-dim); }
 footer { border-top: 1px solid var(--border); padding: 2rem 0 3rem; margin-top: 2rem; }
 .foot-in { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem 2rem; }
 .foot-in p { margin: 0; font-size: 0.9rem; }
-.foot-in a { color: var(--text-dim); }
+.foot-in a { color: var(--text-dim); display: inline-block; padding: 0.35rem 0; }
 
 @media (max-width: 640px) {
   .nav nav a:not(.btn) { display: none; }
   .hero { padding: 3rem 0 2.5rem; }
 }
+a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent-b); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

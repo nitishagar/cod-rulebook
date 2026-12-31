@@ -1,0 +1,74 @@
+{
+  "host": "codrulebook.applair.in",
+  "worker": "codrulebook-site",
+  "keep_wrangler": true,
+  "name": "COD Rulebook for WooCommerce",
+  "wporg": "cod-rulebook",
+  "source": "https://github.com/nitishagar/cod-rulebook",
+  "zip": "",
+  "status": "",
+  "headline": "Cash on delivery, under control.",
+  "description": "Charge a cash-on-delivery fee and hide COD for risky carts, places or customers. Free, no code, both WooCommerce checkouts.",
+  "lede": "Charge a COD fee and switch COD off for risky carts, places or customers, without code. Free, no upsell, no calls home.",
+  "features_title": "What it does",
+  "features": [
+    [
+      "COD fee",
+      "A fixed amount, a percentage or both, kept between a minimum and maximum. Your own label, taxable or not, with different fees per shipping zone."
+    ],
+    [
+      "Hide rules",
+      "Twelve rule types, combined with AND or OR. With no rules, COD is always offered."
+    ],
+    [
+      "Both checkouts",
+      "The same rules work in the classic checkout and the block checkout. The fee updates as soon as the shopper switches payment method."
+    ],
+    [
+      "Smart COD import",
+      "One click copies the fee and rules from Smart COD's free edition. You see every change before it is applied."
+    ]
+  ],
+  "details_title": "What you can target",
+  "details": [
+    "Cart total above or below an amount, always measured before the fee",
+    "Products or categories, included or excluded",
+    "Shipping zone, shipping method, postcode lists, ranges (302001-302020) and wildcards (1234*)",
+    "User role, guest or logged in, first order or returning",
+    "Virtual or downloadable items in the cart"
+  ],
+  "details_note": "Every COD order placed at checkout records which fee and rules applied, so you can see why.",
+  "screens_title": "Inside WooCommerce",
+  "screens": [
+    "The rule builder",
+    "Classic checkout with the COD fee",
+    "Block checkout with COD hidden for a blocked pincode",
+    "Import preview, with every change shown first"
+  ],
+  "faq": [
+    [
+      "Does it work with the block checkout and the classic one?",
+      "Yes, both, and with High-Performance Order Storage. Tested on WooCommerce 11.4."
+    ],
+    [
+      "How do I move from Smart COD?",
+      "Open WooCommerce > COD Rulebook, press Preview Smart COD import, check the before and after table, then press Apply. Nothing changes until you do."
+    ],
+    [
+      "What does it cost?",
+      "Nothing. Everything in it is free: no locked features, trials or nags."
+    ],
+    [
+      "Does it phone home?",
+      "No. The plugin makes no outside calls."
+    ]
+  ],
+  "requires": "Requires WordPress 6.5+, WooCommerce 9+ and PHP 7.4+.",
+  "whatsnew_version": "1.0.4",
+  "whatsnew": [
+    "The Cash on delivery settings screen no longer stops with an error on older WooCommerce versions. Rules and zone fees are now edited only under WooCommerce > COD Rulebook.",
+    "A minimum fee set above the maximum is cleared instead of being saved.",
+    "The fee works with tax classes such as Reduced rate and Zero rate.",
+    "Renaming the fee label no longer breaks hide rules on the pay-for-order page."
+  ]
+}
