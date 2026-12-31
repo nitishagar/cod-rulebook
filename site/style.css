@@ -92,6 +92,7 @@ a.card:hover { border-color: var(--accent-a); }
 .shots figure { margin: 0; background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
 .shots a { display: block; }
 .shots img { width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; display: block; }
+.shots img.wide { object-fit: contain; object-position: center; background: #fff; }
 .shots a:hover img { opacity: 0.9; }
 .hint { margin: -1.25rem 0 1.5rem; }
 .shots figcaption { padding: 0.8rem 1rem; color: var(--text-dim); font-size: 0.9rem; }
@@ -113,3 +114,4 @@ footer { border-top: 1px solid var(--border); padding: 2rem 0 3rem; margin-top: 
 }
 a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent-b); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+details p { overflow-wrap: anywhere; }
